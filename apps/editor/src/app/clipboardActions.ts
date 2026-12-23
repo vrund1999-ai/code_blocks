@@ -9,7 +9,7 @@ export const MOD_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.tes
 function clipName(): string {
   const clip = useProjectStore.getState().clipboard;
   if (!clip) return 'nothing';
-  if (clip.kind === 'elements') return `“${clip.elements[0].name}”`;
+  if (clip.kind === 'elements') return clip.elements.length === 1 ? `“${clip.elements[0].name}”` : `${clip.elements.length} elements`;
   return clip.nodes.length === 1 ? 'a block' : `${clip.nodes.length} blocks`;
 }
 

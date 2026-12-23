@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { create } from 'zustand';
 import { isMenuKey, wantsBrowserMenu } from '../app/contextMenuStore';
 import { ELEMENT_DEFS } from '../model/elements';
-import { useProjectStore } from '../model/projectStore';
+import { selectedElementIds, useProjectStore } from '../model/projectStore';
 import { ancestorIds, layerMoveTarget, layerRows } from '../model/tree';
 import { openElementMenu } from './elementMenu';
 
@@ -16,12 +16,17 @@ const showOnCanvas = (id: string) =>
  * A tree outline of the open screen. Click a row to select its element, even
  * one deep inside boxes or a List's card; double-click to rename it. Arrow
  * keys move through the rows and open or close them; with Alt, they move the
- * selected element.
+ * selected element. Ctrl/⌘+click selects several, and Shift+click or
+ * Shift+arrows select a run of rows.
  */
 export function LayersPanel() {
   const screen = useProjectStore((s) => s.project.screens.find((x) => x.id === s.activeScreenId) ?? s.project.screens[0]);
   const selectedId = useProjectStore((s) => (s.selection?.kind === 'element' ? s.selection.id : null));
-  const { select, renameElement, moveElement } = useProjectStore.getState();
+  const selection = useProjectStore((s) => s.selection);
+  const selectedIds = selectedElementIds(selection);
+  const { select, renameElement, moveElement, toggleElement, selectElements } = useProjectStore.getState();
+  // Where a run of rows picked with Shift starts.
+  const anchor = useRef<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
   const treeRef = useRef<HTMLDivElement>(null);
@@ -50,8 +55,26 @@ export function LayersPanel() {
     });
 
   const pick = (id: string) => {
+    anchor.current = id;
     select({ kind: 'element', id });
     showOnCanvas(id);
+  };
+  const pickRun = (id: string) => {
+    const at = (x: string | null) => rows.findIndex((r) => r.el.id === x);
+    const from = at(anchor.current) >= 0 ? at(anchor.current) : at(selectedId);
+    if (from < 0) return pick(id);
+    const [a, b] = [from, at(id)].sort((x, y) => x - y);
+    anchor.current = rows[from].el.id;
+    selectElements(rows.slice(a, b + 1).map((r) => r.el.id), id);
+    showOnCanvas(id);
+  };
+  const onRowClick = (id: string, e: MouseEvent<HTMLElement>) => {
+    e.currentTarget.focus();
+    if (e.shiftKey) pickRun(id);
+    else if (e.ctrlKey || e.metaKey) {
+      anchor.current = id;
+      toggleElement(id);
+    } else pick(id);
   };
 
   const openMenu = (id: string, at: { x: number; y: number }, isRoot: boolean) =>
@@ -61,8 +84,9 @@ export function LayersPanel() {
     if (editing) return;
     const i = rows.findIndex((r) => r.el.id === selectedId);
     const row = rows[i];
-    const focusRow = (id: string) => {
-      pick(id);
+    const focusRow = (id: string, run = false) => {
+      if (run) pickRun(id);
+      else pick(id);
       requestAnimationFrame(() => treeRef.current?.querySelector<HTMLElement>(`[data-layer-id="${id}"]`)?.focus());
     };
     const arrow = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key);
@@ -73,6 +97,7 @@ export function LayersPanel() {
     } else if (arrow && e.altKey) {
       // Alt+arrows move the element: up or down, into the box above it, or out of its box.
       e.preventDefault();
+      if (selectedIds.length > 1) return;
       const to = row && layerMoveTarget(screen.root, row.el.id, e.key as 'ArrowUp');
       if (!to) return;
       moveElement(row.el.id, to.parentId, to.index);
@@ -81,7 +106,7 @@ export function LayersPanel() {
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const next = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
-      if (next) focusRow(next.el.id);
+      if (next) focusRow(next.el.id, e.shiftKey);
     } else if (row && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       e.preventDefault();
       const hasKids = row.el.children.length > 0;
@@ -107,6 +132,7 @@ export function LayersPanel() {
         className="layers"
         role="tree"
         aria-label="Layers"
+        aria-multiselectable
         onKeyDown={onKeyDown}
         onPointerLeave={() => useLayerHover.setState({ id: null })}
       >
@@ -115,7 +141,7 @@ export function LayersPanel() {
           const isRoot = depth === 0;
           const hasKids = el.children.length > 0;
           const open = hasKids && !collapsed.has(el.id);
-          const selected = el.id === selectedId;
+          const selected = selectedIds.includes(el.id);
           return (
             <div
               key={el.id}
@@ -127,9 +153,10 @@ export function LayersPanel() {
               aria-expanded={hasKids ? open : undefined}
               // Other rows are named by the text they show, so speech input can use it.
               aria-label={isRoot ? `${screen.name} (screen)` : undefined}
-              tabIndex={selected || (!selectedId && isRoot) ? 0 : -1}
+              tabIndex={el.id === selectedId || (!selectedId && isRoot) ? 0 : -1}
               style={{ paddingLeft: 4 + depth * 14 }}
-              onClick={() => pick(el.id)}
+              onClick={(e) => onRowClick(el.id, e)}
+              onMouseDown={(e) => e.shiftKey && e.preventDefault()}
               onDoubleClick={() => !isRoot && setEditing(el.id)}
               onContextMenu={(e) => {
                 if (wantsBrowserMenu(e.target)) return;

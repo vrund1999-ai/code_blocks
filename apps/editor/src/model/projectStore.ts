@@ -5,12 +5,22 @@ import type { VisitorAccess } from '@code-blocks/engine/tables';
 import { cloneElements, cloneNodes, PASTE_OFFSET, type Clip } from './clipboard';
 import { ELEMENT_DEFS } from './elements';
 import { defaultInitial, makeElement, makeProject, makeScreen, newId, nextElementName, nextName } from './factory';
-import { canPlaceInside, collectIds, findElement, findInProject, findParent } from './tree';
+import { canPlaceInside, collectIds, findElement, findInProject, findParent, topElements } from './tree';
 import type { ColumnType, ElementType, GraphEdge, Project, PropValue, TableColumn, Theme, UIElement, Variable } from './types';
 
 export type Tab = 'design' | 'logic' | 'data';
-/** `ids` lists every selected block when there are several; `id` is the main one. */
-export type Selection = { kind: 'element'; id: string } | { kind: 'node'; id: string; ids?: string[] } | null;
+/** `ids` lists every selected element or block when there are several; `id` is the main one. */
+export type Selection = { kind: 'element' | 'node'; id: string; ids?: string[] } | null;
+
+/** The ids of the selected elements, or none when blocks or nothing are selected. */
+export const selectedElementIds = (sel: Selection): string[] => (sel?.kind === 'element' ? (sel.ids ?? [sel.id]) : []);
+
+/** A selection of elements, with `main` (or else the last of them) as the main one. */
+function elementSelection(ids: string[], main?: string): Selection {
+  if (!ids.length) return null;
+  const id = main && ids.includes(main) ? main : ids[ids.length - 1];
+  return { kind: 'element', id, ids: ids.length > 1 ? ids : undefined };
+}
 
 const HISTORY_LIMIT = 100;
 const COALESCE_MS = 1000;
@@ -33,6 +43,10 @@ interface Actions {
   setTab(tab: Tab): void;
   select(sel: Selection): void;
   setActiveScreen(id: string): void;
+  /** Adds an element of the open screen to the selection, or takes it out. */
+  toggleElement(id: string): void;
+  /** Selects these elements of the open screen. The screen itself can't be one of several. */
+  selectElements(ids: string[], main?: string): void;
   renameProject(name: string): void;
   /** Changes the app's theme; `undefined` settings go back to the usual look. */
   setTheme(patch: Partial<Theme> | null): void;
@@ -42,6 +56,10 @@ interface Actions {
   setElementProp(id: string, key: string, value: PropValue): void;
   renameElement(id: string, name: string): void;
   deleteElement(id: string): void;
+  /** Deletes several elements as one undo step. */
+  deleteElements(ids: string[]): void;
+  /** Moves several elements together, keeping their order, as one undo step. */
+  moveElements(ids: string[], parentId: string, index: number): void;
 
   addScreen(): string;
   renameScreen(id: string, name: string): void;
@@ -175,8 +193,31 @@ export const useProjectStore = create<ProjectStore>()(
         const parent = findInProject(p, parentId)!.el;
         parent.children.splice(index ?? parent.children.length, 0, ...elements);
       });
-      set((s) => void (s.selection = { kind: 'element', id: elements[0].id }));
-      return elements.map((e) => e.id);
+      const ids = elements.map((e) => e.id);
+      set((s) => void (s.selection = elementSelection(ids, ids[0])));
+      return ids;
+    };
+
+    const activeRoot = () => {
+      const { project, activeScreenId } = get();
+      return (project.screens.find((x) => x.id === activeScreenId) ?? project.screens[0]).root;
+    };
+
+    /** Puts a copy of each selected element right after it, and selects the copies. */
+    const duplicateElements = (): string[] => {
+      const originals = topElements(activeRoot(), selectedElementIds(get().selection));
+      if (!originals.length) return [];
+      const copies = cloneElements(originals, get().project);
+      mutate((p) => {
+        originals.forEach((original, i) => {
+          const found = findInProject(p, original.id)!;
+          const parent = findParent(found.screen.root, original.id)!;
+          parent.children.splice(parent.children.findIndex((c) => c.id === original.id) + 1, 0, copies[i]);
+        });
+      });
+      const ids = copies.map((e) => e.id);
+      set((s) => void (s.selection = elementSelection(ids, ids[0])));
+      return ids;
     };
 
     return {
@@ -190,6 +231,17 @@ export const useProjectStore = create<ProjectStore>()(
           s.activeScreenId = id;
           if (s.selection?.kind === 'element') s.selection = null;
         }),
+      toggleElement: (id) => {
+        const current = selectedElementIds(get().selection);
+        if (current.includes(id)) get().selectElements(current.filter((x) => x !== id), get().selection!.id);
+        else get().selectElements([...current, id], id);
+      },
+      selectElements: (ids, main) => {
+        const root = activeRoot();
+        const onScreen = new Set(collectIds(root));
+        const chosen = ids.filter((id) => id !== root.id && onScreen.has(id));
+        set((s) => void (s.selection = elementSelection(chosen, main)));
+      },
       renameProject: (name) => mutate((p) => void (p.name = name), 'project-name'),
       setTheme: (patch) =>
         mutate((p) => {
@@ -243,14 +295,24 @@ export const useProjectStore = create<ProjectStore>()(
           if (el) el.name = name;
         }, `name:${id}`),
 
-      deleteElement: (id) => {
+      deleteElement: (id) => get().deleteElements([id]),
+      deleteElements: (ids) => {
+        // Screen roots are never deleted.
+        const targets = ids.filter((id) => {
+          const found = findInProject(get().project, id);
+          return found && found.screen.root.id !== id;
+        });
+        if (!targets.length) return;
         mutate((p) => {
-          const found = findInProject(p, id);
-          if (!found) return;
-          const parent = findParent(found.screen.root, id);
-          if (!parent) return; // never delete a screen root
-          const removed = new Set(collectIds(found.el));
-          parent.children = parent.children.filter((c) => c.id !== id);
+          const removed = new Set<string>();
+          for (const id of targets) {
+            // Gone already when it was inside another one deleted before it.
+            const found = findInProject(p, id);
+            if (!found) continue;
+            const parent = findParent(found.screen.root, id)!;
+            for (const x of collectIds(found.el)) removed.add(x);
+            parent.children = parent.children.filter((c) => c.id !== id);
+          }
           // Blocks that pointed at a deleted element now point at nothing.
           for (const n of p.graph.nodes) {
             if (typeof n.config.element === 'string' && removed.has(n.config.element)) {
@@ -258,8 +320,24 @@ export const useProjectStore = create<ProjectStore>()(
             }
           }
         });
-        set((s) => {
-          if (s.selection?.kind === 'element' && s.selection.id === id) s.selection = null;
+        set((s) => fixSelection(s));
+      },
+      moveElements: (ids, parentId, index) => {
+        const root = activeRoot();
+        const moving = topElements(root, ids);
+        const target = findElement(root, parentId);
+        if (!moving.length || !target) return;
+        // None can go inside itself, or somewhere it isn't allowed: then none move.
+        if (moving.some((el) => findElement(el, parentId) || !canPlaceInside(root, parentId, el))) return;
+        const gone = new Set(moving.map((el) => el.id));
+        const at = index - target.children.slice(0, index).filter((c) => gone.has(c.id)).length;
+        mutate((p) => {
+          const taken = moving.map((el) => {
+            const found = findInProject(p, el.id)!;
+            const parent = findParent(found.screen.root, el.id)!;
+            return parent.children.splice(parent.children.findIndex((c) => c.id === el.id), 1)[0];
+          });
+          findInProject(p, parentId)!.el.children.splice(at, 0, ...taken);
         });
       },
 
@@ -454,7 +532,7 @@ export const useProjectStore = create<ProjectStore>()(
         if (!clip) return 0;
         set((s) => void (s.clipboard = clip));
         if (clip.kind === 'elements') {
-          get().deleteElement(clip.elements[0].id);
+          get().deleteElements(clip.elements.map((e) => e.id));
           return clip.elements.length;
         }
         get().deleteNodes(clip.nodes.map((n) => n.id));
@@ -468,6 +546,7 @@ export const useProjectStore = create<ProjectStore>()(
         return pasteClip(clip.kind === 'nodes' ? clip.pastes + 1 : 1, clip, at);
       },
       duplicateSelection: () => {
+        if (get().tab === 'design') return duplicateElements();
         const clip = copyOf(get());
         return clip ? pasteClip(1, clip) : [];
       },
@@ -499,10 +578,10 @@ export const useProjectStore = create<ProjectStore>()(
 function copyOf(s: State): Clip | null {
   const sel = s.selection;
   if (s.tab === 'design' && sel?.kind === 'element') {
-    const found = findInProject(s.project, sel.id);
-    // A screen's background can't be copied: it isn't inside anything.
-    if (!found || found.screen.root.id === sel.id) return null;
-    return { kind: 'elements', elements: [structuredClone(found.el)] };
+    const screen = findInProject(s.project, sel.id)?.screen;
+    // A screen's background is left out: it isn't inside anything.
+    const elements = screen ? topElements(screen.root, selectedElementIds(sel)) : [];
+    return elements.length ? { kind: 'elements', elements: structuredClone(elements) } : null;
   }
   if (s.tab === 'logic' && sel?.kind === 'node') {
     const ids = new Set(sel.ids ?? [sel.id]);
@@ -522,10 +601,12 @@ function copyOf(s: State): Clip | null {
 function pasteSpot(s: State, elements: UIElement[]): { parentId: string; index?: number } {
   const screen = s.project.screens.find((x) => x.id === s.activeScreenId) ?? s.project.screens[0];
   const sel = s.selection;
-  if (sel?.kind === 'element') {
-    const parent = findParent(screen.root, sel.id);
+  // With several selected, after the last of them.
+  const after = sel?.kind === 'element' ? (topElements(screen.root, selectedElementIds(sel)).at(-1)?.id ?? sel.id) : null;
+  if (after) {
+    const parent = findParent(screen.root, after);
     if (parent && elements.every((el) => canPlaceInside(screen.root, parent.id, el))) {
-      return { parentId: parent.id, index: parent.children.findIndex((c) => c.id === sel.id) + 1 };
+      return { parentId: parent.id, index: parent.children.findIndex((c) => c.id === after) + 1 };
     }
   }
   return { parentId: screen.root.id };
@@ -535,7 +616,10 @@ function pasteSpot(s: State, elements: UIElement[]): { parentId: string; index?:
 function fixSelection(s: State) {
   if (!s.project.screens.some((x) => x.id === s.activeScreenId)) s.activeScreenId = s.project.screens[0].id;
   const sel = s.selection;
-  if (sel?.kind === 'element' && !findInProject(s.project, sel.id)) s.selection = null;
+  if (sel?.kind === 'element') {
+    const ids = selectedElementIds(sel).filter((id) => findInProject(s.project, id));
+    s.selection = elementSelection(ids, sel.id);
+  }
   if (sel?.kind === 'node') {
     const ids = (sel.ids ?? [sel.id]).filter((id) => s.project.graph.nodes.some((n) => n.id === id));
     s.selection = ids.length ? { kind: 'node', id: ids.includes(sel.id) ? sel.id : ids[ids.length - 1], ids } : null;

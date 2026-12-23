@@ -2303,3 +2303,12 @@ a.icon-btn {
   font: inherit;
   font-size: 0.85em;
 }
+
+.selected-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}

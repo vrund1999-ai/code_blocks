@@ -117,6 +117,62 @@ describe('copy and paste in the store', () => {
     expect(screen.root.children.map((c) => c.name)).toEqual(['Go']);
   });
 
+  describe('with several elements selected', () => {
+    /** A screen with a box holding a button, then two texts. */
+    function setUp() {
+      const root = () => store().project.screens[0].root;
+      const box = store().addElement('container', root().id);
+      const button = store().addElement('button', box);
+      const a = store().addElement('text', root().id);
+      const b = store().addElement('text', root().id);
+      const top = () => root().children.map((c) => c.id);
+      return { root, box, button, a, b, top };
+    }
+
+    it('leaves out the screen and toggles elements in and out', () => {
+      const { root, a, b } = setUp();
+      store().select({ kind: 'element', id: a });
+      store().toggleElement(b);
+      store().toggleElement(root().id);
+      expect(store().selection).toEqual({ kind: 'element', id: b, ids: [a, b] });
+      store().toggleElement(b);
+      expect(store().selection).toEqual({ kind: 'element', id: a, ids: undefined });
+    });
+
+    it('copies and deletes a box once, with what is inside it', () => {
+      const { box, button, a, b, top } = setUp();
+      store().selectElements([box, button, b]);
+      expect(store().copySelection()).toBe(2);
+      store().deleteElements([box, button, b]);
+      expect(top()).toEqual([a]);
+      expect(store().selection).toBeNull();
+      store().undo();
+      expect(top()).toEqual([box, a, b]);
+    });
+
+    it('duplicates each one after itself, in one undo step', () => {
+      const { box, a, b, top } = setUp();
+      store().selectElements([b, box]);
+      const copies = store().duplicateSelection();
+      expect(top()).toEqual([box, copies[0], a, b, copies[1]]);
+      store().undo();
+      expect(top()).toEqual([box, a, b]);
+    });
+
+    it('moves them together in their order, or not at all', () => {
+      const { root, box, button, a, b, top } = setUp();
+      store().moveElements([b, a], root().id, 0);
+      expect(top()).toEqual([a, b, box]);
+      store().moveElements([a, b], root().id, 3);
+      expect(top()).toEqual([box, a, b]);
+      store().moveElements([a, box], box, 0); // a box can't go inside itself
+      expect(top()).toEqual([box, a, b]);
+      store().moveElements([a, b], box, 0);
+      expect(top()).toEqual([box]);
+      expect(findInProject(store().project, box)!.el.children.map((c) => c.id)).toEqual([a, b, button]);
+    });
+  });
+
   it('copies several blocks with their wire and pastes each copy further along', () => {
     store().setTab('logic');
     const a = store().addNode('event.click', { x: 0, y: 0 });
