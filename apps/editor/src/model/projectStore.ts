@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
+import { blockName, syncCalls } from '@code-blocks/engine/nodes/custom';
 import { defaultConfig, getNodeDef, inputPins } from '@code-blocks/engine/registry';
 import type { VisitorAccess } from '@code-blocks/engine/tables';
 import { cloneElements, cloneNodes, PASTE_OFFSET, type Clip } from './clipboard';
@@ -191,6 +192,7 @@ export const useProjectStore = create<ProjectStore>()(
         mutate((p) => {
           p.graph.nodes.push(...copy.nodes);
           p.graph.edges.push(...copy.edges);
+          syncCalls(p.graph);
         });
         const ids = copy.nodes.map((n) => n.id);
         set((s) => void (s.selection = { kind: 'node', id: ids[ids.length - 1], ids }));
@@ -473,9 +475,13 @@ export const useProjectStore = create<ProjectStore>()(
       addNode: (type, position, config = {}) => {
         const def = getNodeDef(type);
         const id = newId();
-        mutate((p) =>
-          void p.graph.nodes.push({ id, type, position, config: { ...(def ? defaultConfig(def) : {}), ...config } }),
-        );
+        const full: Record<string, unknown> = { ...(def ? defaultConfig(def) : {}), ...config };
+        // Each new custom block gets a name of its own.
+        if (type === 'custom.define') {
+          const taken = get().project.graph.nodes.filter((n) => n.type === type).map((n) => blockName(n.config));
+          full.name = nextName(taken, blockName(full));
+        }
+        mutate((p) => void p.graph.nodes.push({ id, type, position, config: full }));
         set((s) => void (s.selection = { kind: 'node', id }));
         return id;
       },
@@ -488,6 +494,7 @@ export const useProjectStore = create<ProjectStore>()(
             def?.dynamicInputs ? inputPins(def, { ...defaultConfig(def), ...n.config }).map((x) => x.id) : [];
           const before = pinsNow();
           Object.assign(n.config, patch);
+          if (n.type === 'custom.define') syncCalls(p.graph);
           // Blocks whose pins follow their settings (e.g. one pin per record
           // field) drop the wires and typed-in values of pins that are gone.
           const after = new Set(pinsNow());
@@ -510,6 +517,7 @@ export const useProjectStore = create<ProjectStore>()(
           p.graph.nodes = p.graph.nodes.filter((n) => !gone.has(n.id));
           p.graph.edges = p.graph.edges.filter((e) => !gone.has(e.source) && !gone.has(e.target));
           dropNotes(p, gone);
+          syncCalls(p.graph);
         });
         set((s) => fixSelection(s));
       },

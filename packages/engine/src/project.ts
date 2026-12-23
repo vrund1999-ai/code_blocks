@@ -4,6 +4,7 @@
 
 // zod/mini, the smaller build: this check is part of every published app.
 import * as z from 'zod/mini';
+import { syncCalls } from './nodes/custom';
 import type { ElementType, LogicGraph, ValueType } from './graph';
 import { COLUMN_TYPES, VISITOR_ACCESS, type DataTable } from './tables';
 
@@ -257,7 +258,10 @@ export const graphSchema = z.pipe(
   z.transform((g): LogicGraph => {
     const ids = new Set(g.nodes.map((n) => n.id));
     const edges = g.edges.filter((e) => ids.has(e.source) && ids.has(e.target));
-    return g.notes ? { nodes: g.nodes, edges, notes: g.notes } : { nodes: g.nodes, edges };
+    const graph: LogicGraph = g.notes ? { nodes: g.nodes, edges, notes: g.notes } : { nodes: g.nodes, edges };
+    // Calls of custom blocks follow their definitions, whatever the file says.
+    syncCalls(graph);
+    return graph;
   }),
 );
 

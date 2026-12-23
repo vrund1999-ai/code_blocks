@@ -25,8 +25,14 @@ export interface InterpreterOptions {
   defs?: Record<string, NodeDef>;
 }
 
+/** How deep custom blocks may use each other, to stop one that never ends. */
+const MAX_DEPTH = 100;
+
 interface RunState {
-  steps: number;
+  /** Shared by the run and every custom block in it. */
+  steps: { count: number };
+  /** Set while inside a custom block. */
+  frame?: { depth: number; returned: boolean; value?: unknown };
   payload: Record<string, unknown>;
   /** Data outputs published by exec nodes (events, loops, Load…). */
   execOutputs: Map<string, Record<string, unknown>>;
@@ -96,7 +102,7 @@ export class Interpreter {
   async runEvent(eventNodeId: string, payload: Record<string, unknown> = {}): Promise<void> {
     const node = this.nodes.get(eventNodeId);
     if (!node) return;
-    const run: RunState = { steps: 0, payload, execOutputs: new Map() };
+    const run: RunState = { steps: { count: 0 }, payload, execOutputs: new Map() };
     try {
       await this.execNode(node, run);
     } catch (err) {
@@ -128,8 +134,9 @@ export class Interpreter {
   }
 
   private async execNode(node: GraphNode, run: RunState): Promise<void> {
-    if (this.opts.stopped?.()) return;
-    if (++run.steps > this.maxSteps) {
+    // Nothing more happens in a custom block once it has given back.
+    if (this.opts.stopped?.() || run.frame?.returned) return;
+    if (++run.steps.count > this.maxSteps) {
       throw new GraphError(
         node.id,
         'Your logic ran too many steps. Is there a loop that never ends?',
@@ -185,7 +192,27 @@ export class Interpreter {
       },
       runBranch: (pinId) => this.runChain(node, pinId, run),
       hasBranch: (pinId) => (this.execOut.get(key(node.id, pinId))?.length ?? 0) > 0,
+      callBlock: (definitionId, args) => this.callBlock(node, definitionId, args, run),
+      giveBack: (value) => {
+        if (!run.frame) throw new GraphError(node.id, '“Give back” only works in the steps below a “Define block”.');
+        run.frame.returned = true;
+        run.frame.value = value;
+      },
     };
+  }
+
+  /** Runs the steps below a definition, with their own inputs and result. */
+  private async callBlock(caller: GraphNode, definitionId: string, args: Record<string, unknown>, run: RunState): Promise<unknown> {
+    const define = this.nodes.get(definitionId);
+    if (define?.type !== 'custom.define') throw new GraphError(caller.id, 'This block isn’t defined any more.');
+    const depth = (run.frame?.depth ?? 0) + 1;
+    if (depth > MAX_DEPTH) throw new GraphError(caller.id, 'This block keeps using itself. Give it a way to stop.');
+    const problem = this.defOf(define).validate?.(this.configOf(define, this.defOf(define)));
+    if (problem) throw new GraphError(define.id, problem);
+    const frame: NonNullable<RunState['frame']> = { depth, returned: false };
+    this.opts.onNodeRun?.(define.id);
+    await this.runChain(define, 'next', { steps: run.steps, payload: run.payload, frame, execOutputs: new Map([[define.id, args]]) });
+    return frame.value;
   }
 
   private async readInput(

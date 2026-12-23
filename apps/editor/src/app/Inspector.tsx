@@ -342,7 +342,7 @@ function NodeInspector({ nodeId }: { nodeId: string }) {
       <div className="inspector-head">
         <span className="cat-dot" style={{ background: cat.color }} />
         <div>
-          <div className="title">{def.label}</div>
+          <div className="title">{def.title?.(config) ?? def.label}</div>
           <div className="hint">{def.description}</div>
         </div>
       </div>

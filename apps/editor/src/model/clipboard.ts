@@ -1,6 +1,7 @@
 // Copy and paste: copies of elements and blocks that get fresh ids when
 // pasted, so the same copy can be pasted many times, even into another project.
 
+import { blockName } from '@code-blocks/engine/nodes/custom';
 import { getNodeDef } from '@code-blocks/engine/registry';
 import { defaultProps } from './elements';
 import { newId, nextName } from './factory';
@@ -68,8 +69,20 @@ export function cloneNodes(
     screen: (id: unknown) => project.screens.some((s) => s.id === id),
     table: (id: unknown) => project.tables.some((t) => t.id === id),
   };
+  const blockNames = project.graph.nodes.filter((n) => n.type === 'custom.define').map((n) => blockName(n.config));
   const copies = nodes.map((n) => {
     const config = structuredClone(n.config);
+    // A copied definition is a new block with its own name; a call copied
+    // along with it uses the copy, and otherwise the block it used before.
+    if (n.type === 'custom.define') {
+      config.name = copyName(blockNames, blockName(config));
+      blockNames.push(config.name as string);
+    }
+    if (n.type === 'custom.call') {
+      const block = String(config.block);
+      if (ids.has(block)) config.block = ids.get(block);
+      else if (!project.graph.nodes.some((x) => x.id === block && x.type === 'custom.define')) delete config.block;
+    }
     for (const f of getNodeDef(n.type)?.configFields ?? []) {
       if ((f.type === 'element' || f.type === 'variable' || f.type === 'screen' || f.type === 'table') && f.key in config) {
         if (!exists[f.type](config[f.key])) delete config[f.key];
