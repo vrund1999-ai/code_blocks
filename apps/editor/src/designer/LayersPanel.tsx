@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { create } from 'zustand';
+import { isMenuKey, wantsBrowserMenu } from '../app/contextMenuStore';
 import { ELEMENT_DEFS } from '../model/elements';
 import { useProjectStore } from '../model/projectStore';
 import { ancestorIds, layerMoveTarget, layerRows } from '../model/tree';
+import { openElementMenu } from './elementMenu';
 
 /** The element whose layer row the pointer is over, outlined on the canvas. */
 export const useLayerHover = create<{ id: string | null }>(() => ({ id: null }));
@@ -52,6 +54,9 @@ export function LayersPanel() {
     showOnCanvas(id);
   };
 
+  const openMenu = (id: string, at: { x: number; y: number }, isRoot: boolean) =>
+    openElementMenu(id, at, isRoot ? undefined : () => setEditing(id));
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (editing) return;
     const i = rows.findIndex((r) => r.el.id === selectedId);
@@ -61,7 +66,11 @@ export function LayersPanel() {
       requestAnimationFrame(() => treeRef.current?.querySelector<HTMLElement>(`[data-layer-id="${id}"]`)?.focus());
     };
     const arrow = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key);
-    if (arrow && e.altKey) {
+    if (row && isMenuKey(e)) {
+      e.preventDefault();
+      const box = (e.target as HTMLElement).getBoundingClientRect();
+      openMenu(row.el.id, { x: box.left + 24, y: box.bottom }, row.depth === 0);
+    } else if (arrow && e.altKey) {
       // Alt+arrows move the element: up or down, into the box above it, or out of its box.
       e.preventDefault();
       const to = row && layerMoveTarget(screen.root, row.el.id, e.key as 'ArrowUp');
@@ -122,6 +131,11 @@ export function LayersPanel() {
               style={{ paddingLeft: 4 + depth * 14 }}
               onClick={() => pick(el.id)}
               onDoubleClick={() => !isRoot && setEditing(el.id)}
+              onContextMenu={(e) => {
+                if (wantsBrowserMenu(e.target)) return;
+                e.preventDefault();
+                openMenu(el.id, { x: e.clientX, y: e.clientY }, isRoot);
+              }}
               onPointerEnter={() => useLayerHover.setState({ id: el.id })}
               title={isRoot ? 'The screen itself' : `${def.label}${inCard ? ', in each card' : ''}. Double-click to rename; Alt+arrow keys move it.`}
             >

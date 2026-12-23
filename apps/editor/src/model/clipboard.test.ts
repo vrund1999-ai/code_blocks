@@ -135,6 +135,21 @@ describe('copy and paste in the store', () => {
     expect(store().selection).toEqual({ kind: 'node', id: second[1], ids: second });
   });
 
+  it('pastes blocks at a chosen spot, without moving where the next paste goes', () => {
+    store().setTab('logic');
+    const a = store().addNode('event.click', { x: 100, y: 50 });
+    const b = store().addNode('action.toast', { x: 400, y: 20 });
+    store().select({ kind: 'node', id: b, ids: [a, b] });
+    store().copySelection();
+    const there = store().paste({ x: 1000, y: 500 });
+    const next = store().paste();
+    const pos = (id: string) => store().project.graph.nodes.find((n) => n.id === id)!.position;
+    // The top-left corner of the pair lands on the spot.
+    expect(pos(there[0])).toEqual({ x: 1000, y: 530 });
+    expect(pos(there[1])).toEqual({ x: 1300, y: 500 });
+    expect(pos(next[0])).toEqual({ x: 140, y: 90 });
+  });
+
   it('keeps the clipboard when another project is opened, and only pastes in the matching tab', () => {
     store().setTab('logic');
     store().addNode('action.toast', { x: 0, y: 0 });

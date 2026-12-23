@@ -14,13 +14,15 @@ import {
   type Node,
   type NodeChange,
 } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { CATEGORIES, canConnect, defaultConfig, findPin, getNodeDef, type BlockSuggestion } from '@code-blocks/engine/registry';
+import { isMenuKey, wantsBrowserMenu } from '../app/contextMenuStore';
 import { useProjectStore } from '../model/projectStore';
 import { makeNameLookup } from '../model/tree';
 import { BlockNode, TYPE_COLORS } from './BlockNode';
 import { BlockSuggestMenu, type SuggestRequest } from './BlockSuggestMenu';
 import { useFocusStore } from './focus';
+import { openBlockMenu, openCanvasMenu, openWireMenu } from './logicMenu';
 import { tidyGraph } from './tidy';
 import { ValueEdge } from './ValueEdge';
 
@@ -245,9 +247,27 @@ export function LogicCanvas() {
     addNode(type, { x: pos.x - 20, y: pos.y - 20 });
   };
 
+  // Right-click menus. Text fields on blocks keep the browser's own.
+  const menuAt = (e: ReactMouseEvent | MouseEvent, open: (at: { x: number; y: number }) => void) => {
+    if (wantsBrowserMenu(e.target)) return;
+    e.preventDefault();
+    closeSuggest();
+    open({ x: e.clientX, y: e.clientY });
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!isMenuKey(e) || wantsBrowserMenu(e.target)) return;
+    const block = (e.target as Element).closest('.react-flow__node');
+    const id = block?.getAttribute('data-id');
+    if (!block || !id) return;
+    e.preventDefault();
+    const box = block.getBoundingClientRect();
+    openBlockMenu(id, { x: box.left + 24, y: box.top + 24 });
+  };
+
   return (
     <div
       ref={canvasRef}
+      onKeyDown={onKeyDown}
       className="logic-canvas"
       // Busy until the blocks are shown, just after the graph opens.
       aria-busy={nodes.length !== graph.nodes.length}
@@ -282,6 +302,11 @@ export function LogicCanvas() {
           if (edgeIds.length) deleteEdges(edgeIds);
         }}
         onPaneClick={() => select(null)}
+        onNodeContextMenu={(e, n) => menuAt(e, (at) => openBlockMenu(n.id, at))}
+        // The box drawn around several selected blocks covers them.
+        onSelectionContextMenu={(e, picked) => picked[0] && menuAt(e, (at) => openBlockMenu(picked[0].id, at))}
+        onEdgeContextMenu={(e, edge) => menuAt(e, (at) => openWireMenu(edge.id, at))}
+        onPaneContextMenu={(e) => menuAt(e, (at) => openCanvasMenu(at, rf.screenToFlowPosition(at), tidy))}
         onMoveStart={closeSuggest}
         deleteKeyCode={['Backspace', 'Delete']}
         fitView
