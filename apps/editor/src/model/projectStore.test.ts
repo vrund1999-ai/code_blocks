@@ -262,3 +262,26 @@ describe('moveNodes', () => {
     expect(pos()).toEqual({ x: 50, y: 0 });
   });
 });
+
+describe('comments on the logic graph', () => {
+  const frame = { kind: 'frame' as const, position: { x: 0, y: 0 }, width: 300, height: 200, text: '' };
+
+  it('are added, written in, moved with blocks and deleted, each as one undo step', () => {
+    const store = () => useProjectStore.getState();
+    store().loadProject(makeProject());
+    const block = store().addNode('action.toast', { x: 10, y: 10 });
+    const id = store().addNote(frame);
+    store().updateNote(id, { text: 'Greeting' });
+    store().moveNodes({ [id]: { x: 50, y: 0 }, [block]: { x: 60, y: 10 } }, undefined, { [id]: { width: 400, height: 200 } });
+    expect(store().project.graph.notes).toEqual([{ ...frame, id, text: 'Greeting', position: { x: 50, y: 0 }, width: 400 }]);
+
+    store().undo();
+    expect(store().project.graph.notes![0]).toMatchObject({ position: { x: 0, y: 0 }, width: 300 });
+    expect(store().project.graph.nodes[0].position).toEqual({ x: 10, y: 10 });
+
+    // Deleting a frame leaves the blocks, and the last comment takes the list with it.
+    store().deleteNodes([id]);
+    expect(store().project.graph).not.toHaveProperty('notes');
+    expect(store().project.graph.nodes).toHaveLength(1);
+  });
+});

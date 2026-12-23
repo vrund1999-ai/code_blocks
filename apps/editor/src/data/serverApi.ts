@@ -38,7 +38,8 @@ export const SERVER_OFFLINE = 'Can’t reach the Code Blocks server. Start it wi
 const base = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}`;
 
 /** The parts of a project the server runs. */
-const deployedParts = (p: Project) => ({ graph: p.graph, variables: p.variables, tables: p.tables });
+// Comments on the graph do nothing on a server, so they're left out.
+const deployedParts = (p: Project) => ({ graph: { nodes: p.graph.nodes, edges: p.graph.edges }, variables: p.variables, tables: p.tables });
 
 /**
  * A short code that changes whenever the deployed parts of the project do,

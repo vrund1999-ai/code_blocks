@@ -26,6 +26,9 @@ const publishedParts = (p: Project) => ({
 /** Changes whenever anything visitors would see does, so the editor can say when the published copy is out of date. */
 export const appFingerprint = (p: Project) => hashOf(publishedParts(p));
 
+/** Comments are for whoever builds the app; visitors don't get them. */
+export const withoutComments = (p: Project): Project => ({ ...p, graph: { nodes: p.graph.nodes, edges: p.graph.edges } });
+
 /** The link to a published app. */
 export const publishedUrl = (slug: string) => `${location.origin}/app/${slug}`;
 
@@ -37,7 +40,7 @@ export async function getPublication(projectId: string): Promise<PublicationInfo
 }
 
 export const publishProject = (p: Project) =>
-  call<PublicationInfo>(base(p.id), { method: 'PUT', body: JSON.stringify({ project: p, fingerprint: appFingerprint(p) }) }, SERVER_OFFLINE);
+  call<PublicationInfo>(base(p.id), { method: 'PUT', body: JSON.stringify({ project: withoutComments(p), fingerprint: appFingerprint(p) }) }, SERVER_OFFLINE);
 
 export const unpublishProject = (projectId: string) => call<{ ok: true }>(base(projectId), { method: 'DELETE' }, SERVER_OFFLINE);
 

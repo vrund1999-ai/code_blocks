@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeProject } from '../model/factory';
-import { appFingerprint } from './publishApi';
+import { appFingerprint, withoutComments } from './publishApi';
 
 describe('appFingerprint', () => {
   it('changes with anything visitors see, not with where blocks sit', () => {
@@ -20,5 +20,15 @@ describe('appFingerprint', () => {
     const configured = structuredClone(p);
     configured.graph.nodes[0].config.element = 'button-1';
     expect(appFingerprint(configured)).not.toBe(first);
+  });
+});
+
+describe('comments on the graph', () => {
+  it('are not published, and adding one doesn’t make the published copy out of date', () => {
+    const p = makeProject();
+    const commented = structuredClone(p);
+    commented.graph.notes = [{ id: 'c', kind: 'note', position: { x: 0, y: 0 }, width: 200, height: 100, text: 'private' }];
+    expect(withoutComments(commented).graph).not.toHaveProperty('notes');
+    expect(appFingerprint(commented)).toBe(appFingerprint(p));
   });
 });

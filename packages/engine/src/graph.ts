@@ -38,7 +38,23 @@ export interface GraphEdge {
   kind: 'exec' | 'data';
 }
 
+/**
+ * A comment on the graph: a sticky note, or a titled frame drawn around a
+ * group of blocks. Only for people reading the graph; nothing runs them.
+ */
+export interface GraphNote {
+  id: string;
+  kind: 'note' | 'frame';
+  position: { x: number; y: number };
+  width: number;
+  height: number;
+  /** A note's words, or a frame's title. */
+  text: string;
+}
+
 export interface LogicGraph {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  /** Comments and group frames; not there when there are none. */
+  notes?: GraphNote[];
 }

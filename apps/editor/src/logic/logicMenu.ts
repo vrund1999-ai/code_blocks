@@ -1,4 +1,4 @@
-// The right-click menus of the Logic tab: blocks, wires and empty space.
+// The right-click menus of the Logic tab: blocks, wires, comments and empty space.
 
 import { copyOrCut, MOD_KEY, pasteCopied } from '../app/clipboardActions';
 import { openContextMenu } from '../app/contextMenuStore';
@@ -10,7 +10,7 @@ type Point = { x: number; y: number };
  * The menu of a block. Right-clicking one of several selected blocks acts on
  * them all; any other block is selected alone first.
  */
-export function openBlockMenu(id: string, at: Point) {
+export function openBlockMenu(id: string, at: Point, group: (ids: string[]) => void) {
   const s = useProjectStore.getState();
   const current = s.selection?.kind === 'node' ? (s.selection.ids ?? [s.selection.id]) : [];
   const ids = current.includes(id) ? current : [id];
@@ -25,6 +25,7 @@ export function openBlockMenu(id: string, at: Point) {
       { label: 'Cut', keys: `${MOD_KEY}+X`, run: () => void copyOrCut('cut') },
       { label: 'Copy', keys: `${MOD_KEY}+C`, run: () => void copyOrCut('copy') },
       { label: 'Duplicate', keys: `${MOD_KEY}+D`, run: () => void useProjectStore.getState().duplicateSelection() },
+      { label: many ? 'Group these blocks' : 'Group this block', separated: true, run: () => group(ids) },
       { label: 'Disconnect', disabled: !wires.length, separated: true, run: () => useProjectStore.getState().deleteEdges(wires) },
       {
         label: many ? `Delete ${ids.length} blocks` : 'Delete',
@@ -32,6 +33,25 @@ export function openBlockMenu(id: string, at: Point) {
         danger: true,
         separated: true,
         run: () => useProjectStore.getState().deleteNodes(ids),
+      },
+    ],
+  });
+}
+
+/** The menu of a sticky note or a group frame. Deleting a frame leaves its blocks. */
+export function openNoteMenu(id: string, at: Point) {
+  const note = useProjectStore.getState().project.graph.notes?.find((n) => n.id === id);
+  if (!note) return;
+  const frame = note.kind === 'frame';
+  openContextMenu({
+    ...at,
+    label: frame ? 'Actions for this group' : 'Actions for this comment',
+    items: [
+      {
+        label: frame ? 'Remove group, keep blocks' : 'Delete comment',
+        keys: 'Delete',
+        danger: true,
+        run: () => useProjectStore.getState().deleteNodes([id]),
       },
     ],
   });
@@ -46,7 +66,11 @@ export function openWireMenu(id: string, at: Point) {
 }
 
 /** The menu of empty space. `graphPoint` is the same spot on the graph, for pasting there. */
-export function openCanvasMenu(at: Point, graphPoint: Point, tidy: () => void) {
+export function openCanvasMenu(
+  at: Point,
+  graphPoint: Point,
+  actions: { tidy: () => void; comment: () => void; group: () => void },
+) {
   const s = useProjectStore.getState();
   openContextMenu({
     ...at,
@@ -57,7 +81,9 @@ export function openCanvasMenu(at: Point, graphPoint: Point, tidy: () => void) {
         disabled: s.clipboard?.kind !== 'nodes',
         run: () => void pasteCopied(graphPoint),
       },
-      { label: 'Tidy up', disabled: s.project.graph.nodes.length < 2, run: tidy },
+      { label: 'Add comment here', separated: true, run: actions.comment },
+      { label: 'Add group here', run: actions.group },
+      { label: 'Tidy up', separated: true, disabled: s.project.graph.nodes.length < 2, run: actions.tidy },
     ],
   });
 }

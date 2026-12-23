@@ -2312,3 +2312,64 @@ a.icon-btn {
   padding: 0;
   list-style: none;
 }
+
+/* Comments and group frames on the logic graph. */
+.graph-note,
+.graph-frame {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+}
+.graph-note {
+  background: #fff3bf;
+  border: 1px solid #f0c419;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.graph-note .note-header {
+  padding: 4px 8px 0;
+  font-size: 12px;
+  cursor: grab;
+}
+.graph-note textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 8px 8px;
+}
+.graph-frame {
+  background: rgba(134, 142, 150, 0.08);
+  border: 2px dashed #adb5bd;
+}
+.graph-frame.selected {
+  border-color: var(--accent);
+}
+/* Only the title strip takes the pointer; the rest is like empty canvas. */
+.graph-frame .note-header {
+  pointer-events: all;
+  cursor: grab;
+  padding: 6px 8px;
+}
+.graph-frame .note-header input {
+  width: min(70%, 240px);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  padding: 2px 6px;
+}
+.graph-frame .note-header input:hover,
+.graph-frame .note-header input:focus {
+  border-color: var(--border);
+  background: #fff;
+}
+.react-flow__node-frame .react-flow__resize-control {
+  pointer-events: all;
+}
