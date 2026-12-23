@@ -1,11 +1,13 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { useMemo, useState, type ReactNode } from 'react';
+import { wantsBrowserMenu } from '../app/contextMenuStore';
 import { ELEMENT_DEFS } from '../model/elements';
 import { useProjectStore } from '../model/projectStore';
 import type { UIElement } from '../model/types';
 import { AppView, type DesignHooks } from '../runtime/Renderer';
 import { useRuntimeStore } from '../runtime/runtimeStore';
 import { useDesignDnd, type DragData } from './DesignDnd';
+import { openElementMenu } from './elementMenu';
 import { useLayerHover } from './LayersPanel';
 
 function DesignNode({
@@ -51,6 +53,12 @@ function DesignNode({
       onClick={(e) => {
         e.stopPropagation();
         select({ kind: 'element', id: el.id });
+      }}
+      onContextMenu={(e) => {
+        e.stopPropagation();
+        if (wantsBrowserMenu(e.target)) return;
+        e.preventDefault();
+        openElementMenu(el.id, { x: e.clientX, y: e.clientY });
       }}
       {...(isRoot ? {} : drag.listeners)}
       {...(isRoot ? {} : drag.attributes)}

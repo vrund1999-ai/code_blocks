@@ -6,7 +6,9 @@ import { LayersPanel } from '../designer/LayersPanel';
 import { useProjectStore } from '../model/projectStore';
 import { stopApp } from '../runtime/controller';
 import { boot, markChanged, openedStarter, saveBeforeClosing, saveCurrent, useSaveStore } from '../data/projectSync';
-import { pushToast, useRuntimeStore } from '../runtime/runtimeStore';
+import { useRuntimeStore } from '../runtime/runtimeStore';
+import { copyOrCut, pasteCopied } from './clipboardActions';
+import { ContextMenu } from './ContextMenu';
 import { DataView } from './DataView';
 import { Inspector } from './Inspector';
 import { ScreensPanel, VariablesPanel } from './SidePanels';
@@ -41,16 +43,6 @@ function useBootAndAutosave() {
   }, []);
 }
 
-const MOD_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
-
-/** "“Say Hello”" or "3 blocks": what the clipboard holds, for messages. */
-function clipName(): string {
-  const clip = useProjectStore.getState().clipboard;
-  if (!clip) return 'nothing';
-  if (clip.kind === 'elements') return `“${clip.elements[0].name}”`;
-  return clip.nodes.length === 1 ? 'a block' : `${clip.nodes.length} blocks`;
-}
-
 /** Copy, cut, paste and duplicate for the selected element or blocks. */
 function clipboardShortcut(e: KeyboardEvent): boolean {
   const s = useProjectStore.getState();
@@ -58,18 +50,9 @@ function clipboardShortcut(e: KeyboardEvent): boolean {
   // Let the browser copy text the user has highlighted, such as in the preview.
   if ((key === 'c' || key === 'x') && window.getSelection()?.toString()) return false;
   if (key === 'c' || key === 'x') {
-    const n = key === 'c' ? s.copySelection() : s.cutSelection();
-    if (!n) return false;
-    pushToast(`${key === 'c' ? 'Copied' : 'Cut'} ${clipName()}. Press ${MOD_KEY}+V to paste.`);
+    return copyOrCut(key === 'c' ? 'copy' : 'cut');
   } else if (key === 'v') {
-    if (!s.clipboard) return false;
-    if (!s.paste().length) {
-      pushToast(
-        s.clipboard.kind === 'elements'
-          ? 'Elements can be pasted in the Design tab.'
-          : 'Blocks can be pasted in the Logic tab.',
-      );
-    }
+    return pasteCopied();
   } else if (key === 'd') {
     s.duplicateSelection();
   } else {
@@ -164,6 +147,7 @@ export function App() {
         </Suspense>
       )}
       <GlobalToasts />
+      <ContextMenu />
       <Tutorial />
     </div>
   );

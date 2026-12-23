@@ -86,8 +86,11 @@ interface Actions {
   copySelection(): number;
   /** Copies the selection, then deletes it. */
   cutSelection(): number;
-  /** Pastes what was copied: elements in the Design tab, blocks in the Logic tab. Returns the new ids. */
-  paste(): string[];
+  /**
+   * Pastes what was copied: elements in the Design tab, blocks in the Logic
+   * tab. Blocks go to `at` (their top-left corner) when given. Returns the new ids.
+   */
+  paste(at?: { x: number; y: number }): string[];
   /** Copies and pastes the selection in one go, leaving the clipboard alone. */
   duplicateSelection(): string[];
 
@@ -146,12 +149,18 @@ export const useProjectStore = create<ProjectStore>()(
     };
 
     /** Puts a copy of `clip` (the clipboard by default) into the project and selects it. */
-    const pasteClip = (times: number, clip = get().clipboard): string[] => {
+    const pasteClip = (times: number, clip = get().clipboard, at?: { x: number; y: number }): string[] => {
       if (!clip) return [];
       const { project } = get();
       if (clip.kind === 'nodes') {
         const d = PASTE_OFFSET * times;
-        const copy = cloneNodes(clip.nodes, clip.edges, project, { x: d, y: d });
+        const offset = at
+          ? {
+              x: at.x - Math.min(...clip.nodes.map((n) => n.position.x)),
+              y: at.y - Math.min(...clip.nodes.map((n) => n.position.y)),
+            }
+          : { x: d, y: d };
+        const copy = cloneNodes(clip.nodes, clip.edges, project, offset);
         mutate((p) => {
           p.graph.nodes.push(...copy.nodes);
           p.graph.edges.push(...copy.edges);
@@ -451,11 +460,12 @@ export const useProjectStore = create<ProjectStore>()(
         get().deleteNodes(clip.nodes.map((n) => n.id));
         return clip.nodes.length;
       },
-      paste: () => {
+      paste: (at) => {
         const clip = get().clipboard;
         if (!clip || get().tab !== (clip.kind === 'elements' ? 'design' : 'logic')) return [];
-        if (clip.kind === 'nodes') set((s) => void (s.clipboard = { ...clip, pastes: clip.pastes + 1 }));
-        return pasteClip(clip.kind === 'nodes' ? clip.pastes + 1 : 1);
+        // Pasting at a chosen spot doesn't move where the next Ctrl+V goes.
+        if (clip.kind === 'nodes' && !at) set((s) => void (s.clipboard = { ...clip, pastes: clip.pastes + 1 }));
+        return pasteClip(clip.kind === 'nodes' ? clip.pastes + 1 : 1, clip, at);
       },
       duplicateSelection: () => {
         const clip = copyOf(get());

@@ -48,7 +48,7 @@ The fifth wave is done.
 The sixth wave finishes the P2 items, starting with how apps look and then making the editor quicker to use:
 
 1. ✅ **EL-9:** app-wide themes: colours, font and corners for every screen, with ready-made themes.
-2. **UX-4:** right-click menus in the Design and Logic tabs.
+2. ✅ **UX-4:** right-click menus in the Design and Logic tabs.
 3. **UX-5:** selecting several elements at once on the design canvas, which works well with the right-click menus.
 4. **UX-6:** comments and group frames in the logic graph, for bigger graphs (alongside Tidy up).
 5. **LB-6:** custom reusable blocks. The biggest item here, and a large change to the engine.
@@ -95,7 +95,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | UX-1 | Copy / paste / duplicate for elements and blocks | P1 | Shipped: Ctrl+C/X/V/D and *Duplicate* buttons; several blocks can be selected and keep the wires between them; the clipboard works across projects. Copying several elements at once waits for UX-5 |
 | UX-2 | Layers panel: a tree outline of the screen | P1 | Easier selection of nested items. Shipped: select, rename, open/close rows, arrow keys, and hover to outline on the canvas |
 | UX-3 | Drag a wire into empty space → suggest compatible blocks | P1 | Big help for beginners. Shipped: a searchable menu of blocks that fit, from outputs and inputs; the picked block is added already wired, in one undo step |
-| UX-4 | Right-click context menus (design and logic) | P2 | |
+| UX-4 | Right-click context menus (design and logic) | P2 | Shipped: menus for elements (canvas and Layers), blocks, wires and empty space, where *Paste here* puts blocks at the pointer; Shift+F10 or the Menu key opens them in Layers and on blocks. Actions on several elements wait for UX-5 |
 | UX-5 | Multi-select in the design canvas | P2 | |
 | UX-6 | Comments and group frames in the logic graph | P2 | |
 | UX-7 | Auto-arrange (tidy) the logic graph | P2 | Shipped: a ✨ *Tidy up* button on the logic graph, which Undo takes back. Groups of wired blocks are stacked top to bottom in their old order; in each, the white arrows read left to right from the *When…* block on one row, and value blocks sit in the column left of the block they feed. Blocks are spaced by their real size |
