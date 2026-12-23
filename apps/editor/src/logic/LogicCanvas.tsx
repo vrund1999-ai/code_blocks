@@ -13,28 +13,33 @@ import {
   type FinalConnectionState,
   type Node,
   type NodeChange,
+  type OnNodeDrag,
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { CATEGORIES, canConnect, defaultConfig, findPin, getNodeDef, type BlockSuggestion } from '@code-blocks/engine/registry';
 import { isMenuKey, wantsBrowserMenu } from '../app/contextMenuStore';
 import { useProjectStore } from '../model/projectStore';
+import type { GraphNote } from '../model/types';
 import { makeNameLookup } from '../model/tree';
 import { BlockNode, TYPE_COLORS } from './BlockNode';
 import { BlockSuggestMenu, type SuggestRequest } from './BlockSuggestMenu';
 import { useFocusStore } from './focus';
-import { openBlockMenu, openCanvasMenu, openWireMenu } from './logicMenu';
-import { tidyGraph } from './tidy';
+import { openBlockMenu, openCanvasMenu, openNoteMenu, openWireMenu } from './logicMenu';
+import { newComment, NoteNode } from './NoteNode';
+import { FRAME_SIZE, frameAround, isInside, NOTE_SIZE, noteRect, tidyWithNotes, type Rect } from './notes';
+import { DEFAULT_SIZE } from './tidy';
 import { ValueEdge } from './ValueEdge';
 
 export const NODE_DRAG_MIME = 'application/x-codeblocks-node';
-const nodeTypes = { block: BlockNode };
+const nodeTypes = { block: BlockNode, note: NoteNode, frame: NoteNode };
+const NO_NOTES: GraphNote[] = [];
 // Data wires show their live value while the app runs.
 const edgeTypes = { value: ValueEdge };
 
 export function LogicCanvas() {
   const graph = useProjectStore((s) => s.project.graph);
   const selection = useProjectStore((s) => s.selection);
-  const { select, moveNodes, deleteNodes, deleteEdges, addEdge, addNode, addWiredNode } = useProjectStore.getState();
+  const { select, moveNodes, deleteNodes, deleteEdges, addEdge, addNode, addWiredNode, addNote } = useProjectStore.getState();
   const rf = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const [suggest, setSuggest] = useState<
@@ -45,23 +50,53 @@ export function LogicCanvas() {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [selectedEdges, setSelectedEdges] = useState<Set<string>>(new Set());
 
+  const notes = graph.notes ?? NO_NOTES;
+  // A comment just added here, to be selected once it is on the graph.
+  const pickNext = useRef('');
+
   useEffect(() => {
+    const picked = pickNext.current;
+    pickNext.current = '';
     setNodes((prev) => {
       const prevById = new Map(prev.map((n) => [n.id, n]));
-      return graph.nodes.map((gn) => ({
-        ...(prevById.get(gn.id) ?? {}),
-        id: gn.id,
-        type: 'block',
-        position: gn.position,
-        data: {},
-      }));
+      const all: Node[] = [
+        // Frames first, so they sit behind everything, even once selected.
+        ...notes.map((note) => ({
+          ...(prevById.get(note.id) ?? {}),
+          id: note.id,
+          type: note.kind,
+          position: note.position,
+          width: note.width,
+          height: note.height,
+          data: {},
+          ...(note.kind === 'frame'
+            ? { zIndex: -1001, style: { pointerEvents: 'none' as const }, dragHandle: '.note-header' }
+            : {}),
+        })),
+        ...graph.nodes.map((gn) => ({
+          ...(prevById.get(gn.id) ?? {}),
+          id: gn.id,
+          type: 'block',
+          position: gn.position,
+          data: {},
+        })),
+      ];
+      return picked ? all.map((n) => ({ ...n, selected: n.id === picked })) : all;
     });
-  }, [graph.nodes]);
+  }, [graph.nodes, notes]);
 
   // Reflect selection made elsewhere (Inspector, error "show me" links, paste).
+  // The store only knows about selected blocks; comments stay selected here
+  // unless blocks were picked from somewhere else.
   useEffect(() => {
     const ids = new Set(selection?.kind === 'node' ? (selection.ids ?? [selection.id]) : []);
-    setNodes((ns) => ns.map((n) => (Boolean(n.selected) === ids.has(n.id) ? n : { ...n, selected: ids.has(n.id) })));
+    setNodes((ns) => {
+      const elsewhere = ns.some((n) => n.type === 'block' && ids.has(n.id) && !n.selected);
+      return ns.map((n) => {
+        const selected = n.type === 'block' ? ids.has(n.id) : Boolean(n.selected) && !elsewhere;
+        return Boolean(n.selected) === selected ? n : { ...n, selected };
+      });
+    });
   }, [selection]);
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
@@ -78,18 +113,71 @@ export function LogicCanvas() {
     void rf.fitView({ nodes: [{ id: focusId }], duration: 300, maxZoom: 1 });
   }, [focusId, started, rf]);
 
+  /** Where every block and comment is now, with its size. */
+  const rects = () => {
+    const { nodes: gn, notes: gc = NO_NOTES } = useProjectStore.getState().project.graph;
+    const measured = new Map(nodesRef.current.map((n) => [n.id, n.measured]));
+    return new Map<string, Rect>([
+      ...gn.map((n): [string, Rect] => {
+        const m = measured.get(n.id);
+        return [n.id, { ...n.position, width: m?.width ?? DEFAULT_SIZE.width, height: m?.height ?? DEFAULT_SIZE.height }];
+      }),
+      ...gc.map((n): [string, Rect] => [n.id, noteRect(n)]),
+    ]);
+  };
+
+  /** What moves along with the frames among `moving`: all that is inside them. */
+  const carried = (moving: string[]) => {
+    const all = rects();
+    const frames = useProjectStore.getState().project.graph.notes?.filter((n) => n.kind === 'frame' && moving.includes(n.id));
+    const out = new Map<string, { frame: string; at: Rect }>();
+    for (const f of frames ?? []) {
+      for (const [id, at] of all) if (!moving.includes(id) && isInside(at, noteRect(f))) out.set(id, { frame: f.id, at });
+    }
+    return out;
+  };
+
+  /** New places for what is carried, given where the frames are now. */
+  const follow = (load: ReturnType<typeof carried>, frameAt: Map<string, { x: number; y: number }>) => {
+    const starts = rects();
+    return Object.fromEntries(
+      [...load].flatMap(([id, { frame, at }]) => {
+        const to = frameAt.get(frame);
+        const from = starts.get(frame);
+        return to && from ? [[id, { x: at.x + to.x - from.x, y: at.y + to.y - from.y }] as const] : [];
+      }),
+    );
+  };
+
+  const load = useRef<ReturnType<typeof carried>>(new Map());
+  const onNodeDragStart: OnNodeDrag = (_, __, dragged) => {
+    dragging.current = true;
+    load.current = carried(dragged.map((n) => n.id));
+  };
+  const onNodeDrag: OnNodeDrag = (_, __, dragged) => {
+    if (!load.current.size) return;
+    const to = follow(load.current, new Map(dragged.map((n) => [n.id, n.position])));
+    setNodes((ns) => ns.map((n) => (to[n.id] ? { ...n, position: to[n.id] } : n)));
+  };
+  const onNodeDragStop: OnNodeDrag = (_, __, dragged) => {
+    dragging.current = false;
+    const along = follow(load.current, new Map(dragged.map((n) => [n.id, n.position])));
+    load.current = new Map();
+    moveNodes({ ...along, ...Object.fromEntries(dragged.map((n) => [n.id, { x: n.position.x, y: n.position.y }])) });
+  };
+
   // ✨ Tidy up: every block to a neat place, as one step that Undo takes back,
   // then the whole graph in view once the blocks have moved.
   const fitAfterTidy = useRef(false);
   const tidy = () => {
-    const { nodes: gn, edges: ge } = useProjectStore.getState().project.graph;
+    const { nodes: gn, edges: ge, notes: gc = NO_NOTES } = useProjectStore.getState().project.graph;
     const measured = new Map(nodesRef.current.map((n) => [n.id, n.measured]));
-    const positions = tidyGraph(gn, ge, (id) => {
+    const { positions, sizes } = tidyWithNotes(gn, ge, gc, (id) => {
       const m = measured.get(id);
       return m?.width && m.height ? { width: m.width, height: m.height } : undefined;
     });
     fitAfterTidy.current = true;
-    moveNodes(positions);
+    moveNodes(positions, undefined, sizes);
   };
   useEffect(() => {
     if (!fitAfterTidy.current) return;
@@ -120,6 +208,27 @@ export function LogicCanvas() {
     [graph.edges, graph.nodes, selectedEdges],
   );
 
+  const add = (note: Omit<GraphNote, 'id' | 'text'>) => {
+    select(null);
+    const id = addNote({ ...note, text: '' });
+    pickNext.current = id;
+    newComment.id = id;
+  };
+  /** A frame around these blocks, or else an empty one at `at` (the middle of the view). */
+  const addFrame = (ids: string[], at?: { x: number; y: number }) => {
+    const all = rects();
+    const around = ids.flatMap((id) => all.get(id) ?? []);
+    if (around.length) add({ kind: 'frame', ...frameAround(around) });
+    else add({ kind: 'frame', position: at ?? inView(FRAME_SIZE), ...FRAME_SIZE });
+  };
+  const addComment = (at?: { x: number; y: number }) => add({ kind: 'note', position: at ?? inView(NOTE_SIZE), ...NOTE_SIZE });
+  const inView = (size: { width: number; height: number }) => {
+    const box = canvasRef.current!.getBoundingClientRect();
+    const middle = rf.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+    return { x: Math.round(middle.x - size.width / 2), y: Math.round(middle.y - size.height / 2) };
+  };
+  const selectedBlocks = () => nodesRef.current.filter((n) => n.type === 'block' && n.selected).map((n) => n.id);
+
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       const next = applyNodeChanges(
@@ -131,18 +240,22 @@ export function LogicCanvas() {
       // A selected block moves with the arrow keys (Shift for bigger steps).
       // A drag with the pointer is saved when it ends, in onNodeDragStop.
       if (!dragging.current) {
-        const moved = changes.flatMap((c) => (c.type === 'position' && !c.dragging && c.position ? [[c.id, c.position] as const] : []));
-        if (moved.length) moveNodes(Object.fromEntries(moved), `keys:${moved.map(([id]) => id).join(',')}`);
+        // (Resizing a comment also moves it, without saying whether it's dragged.)
+        const moved = changes.flatMap((c) => (c.type === 'position' && c.dragging === false && c.position ? [[c.id, c.position] as const] : []));
+        if (moved.length) {
+          const along = follow(carried(moved.map(([id]) => id)), new Map(moved));
+          moveNodes({ ...along, ...Object.fromEntries(moved) }, `keys:${moved.map(([id]) => id).join(',')}`);
+        }
       }
       if (!changes.some((c) => c.type === 'select')) return;
       // Several blocks can be selected (Ctrl+click, or Shift+drag a box) to copy or move them together.
-      const ids = next.filter((n) => n.selected).map((n) => n.id);
+      const ids = next.filter((n) => n.type === 'block' && n.selected).map((n) => n.id);
       const current = useProjectStore.getState().selection;
       if (!ids.length) {
         if (current?.kind === 'node') select(null);
         return;
       }
-      const picked = changes.find((c) => c.type === 'select' && c.selected);
+      const picked = changes.find((c) => c.type === 'select' && c.selected && ids.includes(c.id));
       const id =
         picked && 'id' in picked
           ? picked.id
@@ -248,6 +361,8 @@ export function LogicCanvas() {
   };
 
   // Right-click menus. Text fields on blocks keep the browser's own.
+  const blockMenu = (id: string, at: { x: number; y: number }) => openBlockMenu(id, at, addFrame);
+  const nodeMenu = (n: Node, at: { x: number; y: number }) => (n.type === 'block' ? blockMenu(n.id, at) : openNoteMenu(n.id, at));
   const menuAt = (e: ReactMouseEvent | MouseEvent, open: (at: { x: number; y: number }) => void) => {
     if (wantsBrowserMenu(e.target)) return;
     e.preventDefault();
@@ -257,11 +372,11 @@ export function LogicCanvas() {
   const onKeyDown = (e: KeyboardEvent) => {
     if (!isMenuKey(e) || wantsBrowserMenu(e.target)) return;
     const block = (e.target as Element).closest('.react-flow__node');
-    const id = block?.getAttribute('data-id');
-    if (!block || !id) return;
+    const node = nodesRef.current.find((n) => n.id === block?.getAttribute('data-id'));
+    if (!block || !node) return;
     e.preventDefault();
     const box = block.getBoundingClientRect();
-    openBlockMenu(id, { x: box.left + 24, y: box.top + 24 });
+    nodeMenu(node, { x: box.left + 24, y: box.top + 24 });
   };
 
   return (
@@ -270,7 +385,7 @@ export function LogicCanvas() {
       onKeyDown={onKeyDown}
       className="logic-canvas"
       // Busy until the blocks are shown, just after the graph opens.
-      aria-busy={nodes.length !== graph.nodes.length}
+      aria-busy={nodes.length !== graph.nodes.length + notes.length}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes(NODE_DRAG_MIME)) {
           e.preventDefault();
@@ -289,11 +404,9 @@ export function LogicCanvas() {
         onConnect={onConnect}
         onConnectEnd={onConnectEnd}
         isValidConnection={isValidConnection}
-        onNodeDragStart={() => (dragging.current = true)}
-        onNodeDragStop={(_, __, dragged) => {
-          dragging.current = false;
-          moveNodes(Object.fromEntries(dragged.map((n) => [n.id, { x: n.position.x, y: n.position.y }])));
-        }}
+        onNodeDragStart={onNodeDragStart}
+        onNodeDrag={onNodeDrag}
+        onNodeDragStop={onNodeDragStop}
         onDelete={({ nodes: dn, edges: de }) => {
           const nodeIds = dn.map((n) => n.id);
           const gone = new Set(nodeIds);
@@ -302,11 +415,19 @@ export function LogicCanvas() {
           if (edgeIds.length) deleteEdges(edgeIds);
         }}
         onPaneClick={() => select(null)}
-        onNodeContextMenu={(e, n) => menuAt(e, (at) => openBlockMenu(n.id, at))}
+        onNodeContextMenu={(e, n) => menuAt(e, (at) => nodeMenu(n, at))}
         // The box drawn around several selected blocks covers them.
-        onSelectionContextMenu={(e, picked) => picked[0] && menuAt(e, (at) => openBlockMenu(picked[0].id, at))}
+        onSelectionContextMenu={(e, picked) => {
+          const first = picked.find((n) => n.type === 'block') ?? picked[0];
+          if (first) menuAt(e, (at) => nodeMenu(first, at));
+        }}
         onEdgeContextMenu={(e, edge) => menuAt(e, (at) => openWireMenu(edge.id, at))}
-        onPaneContextMenu={(e) => menuAt(e, (at) => openCanvasMenu(at, rf.screenToFlowPosition(at), tidy))}
+        onPaneContextMenu={(e) =>
+          menuAt(e, (at) => {
+            const spot = rf.screenToFlowPosition(at);
+            openCanvasMenu(at, spot, { tidy, comment: () => addComment(spot), group: () => addFrame([], spot) });
+          })
+        }
         onMoveStart={closeSuggest}
         deleteKeyCode={['Backspace', 'Delete']}
         fitView
@@ -324,21 +445,34 @@ export function LogicCanvas() {
           pannable
           zoomable
           nodeColor={(n) => {
+            if (n.type === 'note') return '#ffe066';
+            if (n.type === 'frame') return 'rgba(134, 142, 150, 0.2)';
             const gn = graph.nodes.find((x) => x.id === n.id);
             const def = gn && getNodeDef(gn.type);
             return CATEGORIES.find((c) => c.id === def?.category)?.color ?? '#adb5bd';
           }}
         />
       </ReactFlow>
-      {graph.nodes.length > 1 && (
-        <div className="logic-tools">
+      <div className="logic-tools">
+        {graph.nodes.length > 1 && (
           <button type="button" className="chip" onClick={tidy} title="Line up every block neatly, left to right. Undo puts them back.">
             ✨ Tidy up
           </button>
-        </div>
-      )}
+        )}
+        <button type="button" className="chip" onClick={() => addComment()} title="Add a sticky note to explain something">
+          💬 Comment
+        </button>
+        <button
+          type="button"
+          className="chip"
+          onClick={() => addFrame(selectedBlocks())}
+          title="Add a named frame, around the selected blocks if any. Moving it moves what's inside."
+        >
+          ▢ Group
+        </button>
+      </div>
       {suggest && <BlockSuggestMenu request={suggest} onPick={pickSuggestion} onClose={closeSuggest} />}
-      {graph.nodes.length === 0 && (
+      {graph.nodes.length === 0 && notes.length === 0 && (
         <div className="logic-empty">
           <h2>Make your app do things</h2>
           <p>

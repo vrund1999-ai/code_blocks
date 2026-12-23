@@ -4,7 +4,7 @@
 
 // zod/mini, the smaller build: this check is part of every published app.
 import * as z from 'zod/mini';
-import type { ElementType, GraphEdge, GraphNode, LogicGraph, ValueType } from './graph';
+import type { ElementType, LogicGraph, ValueType } from './graph';
 import { COLUMN_TYPES, VISITOR_ACCESS, type DataTable } from './tables';
 
 /**
@@ -219,6 +219,15 @@ const edgeSchema = z.object({
   kind: z.enum(['exec', 'data']),
 });
 
+const noteSchema = z.object({
+  id,
+  kind: z.enum(['note', 'frame']),
+  position: z._default(z.object({ x: z.number(), y: z.number() }), { x: 0, y: 0 }),
+  width: z.number(),
+  height: z.number(),
+  text: z._default(z.string(), ''),
+});
+
 /** Ids that appear more than once, with a message for the first one. */
 function duplicates(ctx: z.core.$RefinementCtx, items: { id: string }[], path: (string | number)[], what: string) {
   const seen = new Set<string>();
@@ -233,15 +242,22 @@ function duplicates(ctx: z.core.$RefinementCtx, items: { id: string }[], path: (
  * nothing can run them; they're harmless leftovers, not a broken file.
  */
 export const graphSchema = z.pipe(
-  z.object({ nodes: z.array(nodeSchema), edges: z.array(edgeSchema) }).check(
+  z.object({ nodes: z.array(nodeSchema), edges: z.array(edgeSchema), notes: z.optional(z.array(noteSchema)) }).check(
     z.superRefine((g, ctx) => {
       duplicates(ctx, g.nodes, ['nodes'], 'block');
+      // Blocks and comments share the canvas, so an id belongs to one thing only.
+      const blocks = new Set(g.nodes.map((n) => n.id));
+      g.notes?.forEach((n, i) => {
+        if (blocks.has(n.id)) ctx.addIssue({ code: 'custom', path: ['notes', i, 'id'], message: `A block has the same id “${n.id}”.` });
+      });
+      duplicates(ctx, g.notes ?? [], ['notes'], 'comment');
       duplicates(ctx, g.edges, ['edges'], 'wire');
     }),
   ),
   z.transform((g): LogicGraph => {
     const ids = new Set(g.nodes.map((n) => n.id));
-    return { nodes: g.nodes, edges: g.edges.filter((e) => ids.has(e.source) && ids.has(e.target)) };
+    const edges = g.edges.filter((e) => ids.has(e.source) && ids.has(e.target));
+    return g.notes ? { nodes: g.nodes, edges, notes: g.notes } : { nodes: g.nodes, edges };
   }),
 );
 
@@ -291,7 +307,7 @@ export const projectSchema = z
 
 // Fails to compile if the check and the types above disagree.
 const checkedIsProject: Project = {} as z.output<typeof projectSchema>;
-const checkedIsGraph: { nodes: GraphNode[]; edges: GraphEdge[] } = {} as z.output<typeof graphSchema>;
+const checkedIsGraph: LogicGraph = {} as z.output<typeof graphSchema>;
 void checkedIsProject;
 void checkedIsGraph;
 
@@ -321,9 +337,10 @@ function describePath(data: unknown, path: PropertyKey[]): { where: string[]; fi
       columns: 'column',
       nodes: 'block',
       edges: 'wire',
+      notes: 'comment',
     };
     if (typeof key === 'string' && words[key] && list) {
-      where.push(key === 'nodes' || key === 'edges' ? `${words[key]} ${(index as number) + 1}` : named(words[key], item, index as number));
+      where.push(key === 'nodes' || key === 'edges' || key === 'notes' ? `${words[key]} ${(index as number) + 1}` : named(words[key], item, index as number));
       cur = item;
       i++;
     } else if (key === 'root' || key === 'graph') {

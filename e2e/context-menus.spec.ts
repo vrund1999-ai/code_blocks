@@ -112,7 +112,7 @@ test.describe('Logic tab', () => {
     await item(page, 'Copy').click();
 
     const canvas = (await page.locator('.logic-canvas').boundingBox())!;
-    const spot = { x: canvas.x + canvas.width / 2, y: canvas.y + 40 };
+    const spot = { x: canvas.x + canvas.width / 2, y: canvas.y + 90 };
     await page.mouse.click(spot.x, spot.y, { button: 'right' });
     await item(page, 'Paste here').click();
     await expect(app.blocks).toHaveCount(6);

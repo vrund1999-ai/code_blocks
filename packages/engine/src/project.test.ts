@@ -151,3 +151,20 @@ describe('checking projects', () => {
     expect(problem({ ...project(), graph: { nodes: [] } })).toBe('“edges” is missing.');
   });
 });
+
+describe('comments on the logic graph', () => {
+  const note = { id: 'c1', kind: 'note' as const, position: { x: 0, y: 0 }, width: 200, height: 100, text: 'Say hello' };
+
+  it('are kept with the project, and projects without any stay as they were', () => {
+    const p = project();
+    expect(parseProject(p).graph).not.toHaveProperty('notes');
+    p.graph.notes = [note];
+    expect(parseProject(p).graph.notes).toEqual([note]);
+  });
+
+  it('can’t share an id with a block', () => {
+    const p = project();
+    p.graph.notes = [{ ...note, id: 'n1' }];
+    expect(problem(p)).toContain('A block has the same id “n1”.');
+  });
+});

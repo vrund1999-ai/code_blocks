@@ -28,6 +28,8 @@ export function tidyGraph(
   nodes: GraphNode[],
   edges: GraphEdge[],
   sizeOf: (id: string) => Size | undefined = () => undefined,
+  /** Blocks to keep in one group even without wires, such as those in a frame. */
+  together: string[][] = [],
 ): Record<string, Point> {
   const ids = new Set(nodes.map((n) => n.id));
   const wires = edges.filter((e) => ids.has(e.source) && ids.has(e.target) && e.source !== e.target);
@@ -44,6 +46,7 @@ export function tidyGraph(
   };
   for (const n of nodes) group.set(n.id, n.id);
   for (const e of wires) group.set(find(e.source), find(e.target));
+  for (const [first, ...rest] of together) for (const id of rest) group.set(find(id), find(first));
 
   // Columns along the white arrows: the longest way from a block with none coming in.
   const execOut = new Map<string, string[]>();

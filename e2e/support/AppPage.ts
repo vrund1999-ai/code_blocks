@@ -205,7 +205,7 @@ export class AppPage {
 
   // ---- Logic -----------------------------------------------------------------
   get blocks() {
-    return this.page.locator('.react-flow__node');
+    return this.page.locator('.react-flow__node-block');
   }
   get edges() {
     return this.page.locator('.react-flow__edge');

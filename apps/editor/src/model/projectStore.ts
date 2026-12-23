@@ -6,7 +6,7 @@ import { cloneElements, cloneNodes, PASTE_OFFSET, type Clip } from './clipboard'
 import { ELEMENT_DEFS } from './elements';
 import { defaultInitial, makeElement, makeProject, makeScreen, newId, nextElementName, nextName } from './factory';
 import { canPlaceInside, collectIds, findElement, findInProject, findParent, topElements } from './tree';
-import type { ColumnType, ElementType, GraphEdge, Project, PropValue, TableColumn, Theme, UIElement, Variable } from './types';
+import type { ColumnType, ElementType, GraphEdge, GraphNote, Project, PropValue, TableColumn, Theme, UIElement, Variable } from './types';
 
 export type Tab = 'design' | 'logic' | 'data';
 /** `ids` lists every selected element or block when there are several; `id` is the main one. */
@@ -83,9 +83,18 @@ interface Actions {
 
   addNode(type: string, position: { x: number; y: number }, config?: Record<string, unknown>): string;
   updateNodeConfig(id: string, patch: Record<string, unknown>): void;
-  /** Moves blocks. Moves with the same `coalesce` key in a row (arrow key presses) are one undo step. */
-  moveNodes(positions: Record<string, { x: number; y: number }>, coalesce?: string): void;
+  /** Moves blocks and comments. Moves with the same `coalesce` key in a row (arrow key presses) are one undo step. */
+  moveNodes(
+    positions: Record<string, { x: number; y: number }>,
+    coalesce?: string,
+    /** New sizes of comments changed by the same step. */
+    sizes?: Record<string, { width: number; height: number }>,
+  ): void;
+  /** Deletes blocks, with their wires, and comments, as one undo step. */
   deleteNodes(ids: string[]): void;
+  /** Adds a comment or group frame. Returns its id. */
+  addNote(note: Omit<GraphNote, 'id'>): string;
+  updateNote(id: string, patch: Partial<Omit<GraphNote, 'id' | 'kind'>>): void;
   addEdge(edge: Omit<GraphEdge, 'id'>): void;
   /**
    * Adds a block wired to a pin of another block, as one undo step. `from`
@@ -487,18 +496,33 @@ export const useProjectStore = create<ProjectStore>()(
           p.graph.edges = p.graph.edges.filter((e) => e.target !== id || !gone.has(e.targetPin));
           for (const pin of gone) delete n.config[pin];
         }, `node:${id}:${Object.keys(patch).join(',')}`),
-      moveNodes: (positions, coalesce) =>
+      moveNodes: (positions, coalesce, sizes) =>
         mutate((p) => {
           for (const n of p.graph.nodes) if (positions[n.id]) n.position = positions[n.id];
+          for (const n of p.graph.notes ?? []) {
+            if (positions[n.id]) n.position = positions[n.id];
+            if (sizes?.[n.id]) Object.assign(n, sizes[n.id]);
+          }
         }, coalesce),
       deleteNodes: (ids) => {
         const gone = new Set(ids);
         mutate((p) => {
           p.graph.nodes = p.graph.nodes.filter((n) => !gone.has(n.id));
           p.graph.edges = p.graph.edges.filter((e) => !gone.has(e.source) && !gone.has(e.target));
+          dropNotes(p, gone);
         });
         set((s) => fixSelection(s));
       },
+      addNote: (note) => {
+        const id = newId();
+        mutate((p) => void (p.graph.notes ??= []).push({ ...note, id }));
+        return id;
+      },
+      updateNote: (id, patch) =>
+        mutate((p) => {
+          const n = p.graph.notes?.find((x) => x.id === id);
+          if (n) Object.assign(n, patch);
+        }, `note:${id}:${Object.keys(patch).join(',')}`),
       addEdge: (edge) => mutate((p) => pushEdge(p, edge)),
       addWiredNode: (type, position, from, pin, kind) => {
         const def = getNodeDef(type);
@@ -573,6 +597,13 @@ export const useProjectStore = create<ProjectStore>()(
     };
   }),
 );
+
+/** Takes comments out of the graph; the last one takes the list with it. */
+function dropNotes(p: Project, ids: Set<string>) {
+  if (!p.graph.notes) return;
+  p.graph.notes = p.graph.notes.filter((n) => !ids.has(n.id));
+  if (!p.graph.notes.length) delete p.graph.notes;
+}
 
 /** A copy of what is selected in the open tab: an element, or blocks with the wires between them. */
 function copyOf(s: State): Clip | null {
