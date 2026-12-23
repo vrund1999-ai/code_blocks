@@ -4,7 +4,7 @@
 import type { HttpRequest, HttpResponse } from '@code-blocks/engine/types';
 import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import { BlockList, isIP } from 'node:net';
-import { Agent, buildConnector } from 'undici';
+import { Agent, buildConnector, Dispatcher1Wrapper } from 'undici';
 
 /** A request that takes longer than this counts as failed. */
 export const FETCH_TIMEOUT_MS = 30_000;
@@ -84,13 +84,14 @@ const checkedLookup: typeof dnsLookup = ((hostname: string, options: object, cal
   });
 }) as typeof dnsLookup;
 
-const connectChecked = buildConnector({ lookup: checkedLookup } as buildConnector.BuildOptions);
+// HTTP/1.1 only: Node's fetch can't use an HTTP/2 connection made here.
+const connectChecked = buildConnector({ lookup: checkedLookup, allowH2: false } as buildConnector.BuildOptions);
 
 /**
  * Checks every connection, including redirects. Hosts written as IP addresses
  * skip the lookup, so they're checked here too.
  */
-const dispatcher = new Agent({
+const agent = new Agent({
   connect: (opts, callback) => {
     if (!allowPrivate && isPrivateAddress(opts.hostname)) {
       callback(new RequestProblem(privateAddressProblem(opts.hostname)), null);
@@ -99,6 +100,10 @@ const dispatcher = new Agent({
     connectChecked(opts, callback);
   },
 });
+
+// Node's fetch comes with an older undici, which can only drive the installed
+// one's Agent through this wrapper.
+const dispatcher = new Dispatcher1Wrapper(agent);
 
 /** The RequestProblem behind a failed fetch, if there is one. */
 const problemIn = (err: unknown): RequestProblem | undefined => {
