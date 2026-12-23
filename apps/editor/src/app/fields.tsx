@@ -1,3 +1,4 @@
+import { blockParams, PARAM_TYPES, type BlockParam } from '@code-blocks/engine/nodes/custom';
 import { recordFields, type RecordField } from '@code-blocks/engine/nodes/records';
 import type { ConfigField } from '@code-blocks/engine/types';
 import { newId, nextName } from '../model/factory';
@@ -29,6 +30,8 @@ export function ConfigFieldInput({
   switch (field.type) {
     case 'fields':
       return <FieldListInput compact={compact} value={recordFields({ fields: value })} onChange={onChange} />;
+    case 'params':
+      return <ParamListInput compact={compact} value={blockParams({ inputs: value })} onChange={onChange} />;
     case 'element': {
       const opts = elements.filter((e) => !field.elementTypes || field.elementTypes.includes(e.type));
       const multiScreen = project.screens.length > 1;
@@ -159,6 +162,55 @@ function FieldListInput({
         onClick={() => onChange([...value, { id: newId(), name: nextName(value.map((x) => x.name), 'field') }])}
       >
         + Add field
+      </button>
+    </div>
+  );
+}
+
+/** Edits the inputs of a custom block: name, type, remove, add. */
+function ParamListInput({ value, onChange, compact }: { value: BlockParam[]; onChange(v: BlockParam[]): void; compact: boolean }) {
+  const cls = `field-input ${compact ? 'nodrag nowheel compact' : ''}`;
+  const change = (id: string, patch: Partial<BlockParam>) => onChange(value.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  return (
+    <div className="field-list">
+      {value.map((p, i) => (
+        <div className="field-list-row" key={p.id}>
+          <input
+            className={cls}
+            aria-label={`Input ${i + 1} name`}
+            value={p.name}
+            placeholder="input name"
+            onChange={(e) => change(p.id, { name: e.target.value })}
+          />
+          <select
+            className={cls}
+            aria-label={`Input ${i + 1} type`}
+            value={p.type}
+            onChange={(e) => change(p.id, { type: e.target.value as BlockParam['type'] })}
+          >
+            {PARAM_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className={`icon-btn ${compact ? 'nodrag' : ''}`}
+            title={`Remove input “${p.name}”`}
+            aria-label={`Remove input “${p.name}”`}
+            onClick={() => onChange(value.filter((x) => x.id !== p.id))}
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className={`chip ${compact ? 'nodrag' : ''}`}
+        onClick={() => onChange([...value, { id: newId(), name: nextName(value.map((x) => x.name), 'input'), type: 'text' }])}
+      >
+        + Add input
       </button>
     </div>
   );

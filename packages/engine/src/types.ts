@@ -5,7 +5,7 @@
 import type { ElementType, GraphNode, ValueType } from './graph';
 import type { CellValue, DataTable, StoredRow } from './tables';
 
-export type NodeCategory = 'events' | 'actions' | 'flow' | 'data' | 'text' | 'dates' | 'lists' | 'tables' | 'server';
+export type NodeCategory = 'events' | 'actions' | 'flow' | 'data' | 'text' | 'dates' | 'lists' | 'tables' | 'server' | 'custom';
 
 export interface Pin {
   id: string;
@@ -19,8 +19,8 @@ export interface Pin {
 export interface ConfigField {
   key: string;
   label: string;
-  /** `fields` edits a list of named fields ({ id, name }[]), e.g. on "Make record". */
-  type: 'text' | 'number' | 'boolean' | 'select' | 'element' | 'variable' | 'screen' | 'table' | 'fields';
+  /** `fields` edits a list of named fields ({ id, name }[]), e.g. on "Make record"; `params` the inputs of a custom block. */
+  type: 'text' | 'number' | 'boolean' | 'select' | 'element' | 'variable' | 'screen' | 'table' | 'fields' | 'params';
   elementTypes?: ElementType[];
   variableTypes?: ValueType[];
   options?: { value: string; label: string }[];
@@ -122,6 +122,10 @@ export interface NodeContext {
   runBranch(pinId: string): Promise<void>;
   /** Is anything connected to this exec output? */
   hasBranch(pinId: string): boolean;
+  /** Runs the custom block defined by `definitionId`, and gives what it gave back. */
+  callBlock(definitionId: string, args: Record<string, unknown>): Promise<unknown>;
+  /** Ends the custom block that is running, with this result. */
+  giveBack(value: unknown): void;
   /** Event payload that started this run. */
   payload: Record<string, unknown>;
 }
@@ -130,6 +134,10 @@ export interface NodeDef {
   type: string;
   category: NodeCategory;
   label: string;
+  /** The block's heading, when it depends on its settings. */
+  title?(config: Record<string, unknown>): string;
+  /** Left out of the palette and of wire suggestions. */
+  hidden?: boolean;
   description: string;
   inputs: Pin[];
   /** Extra input pins that depend on the block's settings (one per field, for example). */

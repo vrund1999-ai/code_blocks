@@ -16,6 +16,7 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { callConfig } from '@code-blocks/engine/nodes/custom';
 import { CATEGORIES, canConnect, defaultConfig, findPin, getNodeDef, type BlockSuggestion } from '@code-blocks/engine/registry';
 import { isMenuKey, wantsBrowserMenu } from '../app/contextMenuStore';
 import { useProjectStore } from '../model/projectStore';
@@ -189,7 +190,9 @@ export function LogicCanvas() {
     () =>
       graph.edges.map((e) => {
         const src = graph.nodes.find((n) => n.id === e.source);
-        const pin = src && getNodeDef(src.type) ? findPin(getNodeDef(src.type)!, 'out', e.sourcePin) : undefined;
+        const def = src && getNodeDef(src.type);
+        // With its settings, for pins that depend on them (a custom block's inputs).
+        const pin = def ? findPin(def, 'out', e.sourcePin, { ...defaultConfig(def), ...src.config }, makeNameLookup(useProjectStore.getState().project)) : undefined;
         const color = e.kind === 'exec' ? '#495057' : TYPE_COLORS[pin?.valueType ?? 'any'];
         return {
           id: e.id,
@@ -357,7 +360,10 @@ export function LogicCanvas() {
     if (!type) return;
     e.preventDefault();
     const pos = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    addNode(type, { x: pos.x - 20, y: pos.y - 20 });
+    // "custom.call:<id>" is one of the user's own blocks.
+    const [kind, defineId] = type.split(':');
+    const define = defineId ? useProjectStore.getState().project.graph.nodes.find((n) => n.id === defineId) : undefined;
+    addNode(kind, { x: pos.x - 20, y: pos.y - 20 }, define && callConfig(define.id, define.config));
   };
 
   // Right-click menus. Text fields on blocks keep the browser's own.

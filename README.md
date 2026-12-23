@@ -80,6 +80,7 @@ On a first visit, a short **tutorial** walks through building an app with a butt
 - **⚡ Logic tab:** a node graph.
   - ✨ *Tidy up* lines every block up neatly, left to right; Undo puts them back.
   - 💬 *Comment* adds a sticky note, and ▢ *Group* draws a named frame (around the selected blocks, if any). Moving a frame by its title strip moves what's inside it, and removing it keeps the blocks. Comments aren't part of a published or deployed app.
+  - **My blocks:** add a *Define block*, name it, list its inputs and wire its steps below it; *Give back* ends it with a result. It then appears under *My blocks*, to use as often as you like. Each use has its own inputs and result.
   - **When…** blocks start things, for example *When button clicked*, *When key pressed*, *When list item clicked* or *When mouse over*.
   - White arrows decide what happens next: **Do…** blocks, and **Decide & repeat** blocks such as *If*, *Repeat* and *For each*.
   - Coloured dotted wires carry **Values** into blocks, such as numbers, maths and comparisons.

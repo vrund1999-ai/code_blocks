@@ -83,7 +83,7 @@ function BlockNodeInner({ id, selected }: NodeProps) {
         {execIns.map((p) => (
           <PinHandle key={p.id} pin={p} side="in" />
         ))}
-        <span className="block-title">{def.label}</span>
+        <span className="block-title">{def.title?.(config) ?? def.label}</span>
         {execOuts.length === 1 && execOuts[0].id === 'next' && <PinHandle pin={execOuts[0]} side="out" />}
       </div>
       {def.sentence && <div className="block-sentence">{def.sentence(config, names)}</div>}
@@ -100,7 +100,7 @@ function BlockNodeInner({ id, selected }: NodeProps) {
               />
             );
             // A field list has several controls, so it is a labelled group, not a <label>.
-            return f.type === 'fields' ? (
+            return f.type === 'fields' || f.type === 'params' ? (
               <div key={f.key} className="block-field" role="group" aria-label={f.label}>
                 <span>{f.label}</span>
                 {input}

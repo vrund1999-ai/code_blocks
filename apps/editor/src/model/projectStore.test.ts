@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { callConfig } from '@code-blocks/engine/nodes/custom';
 import { makeProject } from './factory';
 import { useProjectStore } from './projectStore';
 import { findInProject } from './tree';
@@ -283,5 +284,36 @@ describe('comments on the logic graph', () => {
     store().deleteNodes([id]);
     expect(store().project.graph).not.toHaveProperty('notes');
     expect(store().project.graph.nodes).toHaveLength(1);
+  });
+});
+
+describe('custom blocks', () => {
+  const at = { x: 0, y: 0 };
+  const config = (id: string) => store().project.graph.nodes.find((n) => n.id === id)!.config;
+
+  it('get their own names, and their uses follow changes and deletion', () => {
+    const first = store().addNode('custom.define', at);
+    const second = store().addNode('custom.define', at);
+    expect(config(second).name).not.toBe(config(first).name);
+
+    const use = store().addNode('custom.call', at, callConfig(first, config(first)));
+    store().updateNodeConfig(first, { name: 'Checkout', inputs: [{ id: 'a', name: 'total', type: 'number' }] });
+    expect(config(use)).toMatchObject({ name: 'Checkout', inputs: [{ id: 'a', name: 'total', type: 'number' }] });
+
+    store().deleteNodes([first]);
+    expect(config(use)).not.toHaveProperty('block');
+    store().undo();
+    expect(config(use).block).toBe(first);
+  });
+
+  it('copy as a new block, with copied uses following the copy', () => {
+    const define = store().addNode('custom.define', at);
+    const use = store().addNode('custom.call', at, callConfig(define, config(define)));
+    store().setTab('logic');
+    store().select({ kind: 'node', id: use, ids: [define, use] });
+    const [defineCopy, useCopy] = store().duplicateSelection();
+    expect(config(defineCopy).name).not.toBe(config(define).name);
+    expect(config(useCopy)).toMatchObject({ block: defineCopy, name: config(defineCopy).name });
+    expect(config(use).block).toBe(define);
   });
 });

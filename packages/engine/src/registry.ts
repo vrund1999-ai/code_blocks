@@ -1,4 +1,5 @@
 import { actionNodes } from './nodes/actions';
+import { customNodes } from './nodes/custom';
 import { dataNodes } from './nodes/data';
 import { dateNodes } from './nodes/dates';
 import { eventNodes } from './nodes/events';
@@ -11,7 +12,7 @@ import { textNodes } from './nodes/text';
 import { webNodes } from './nodes/web';
 import type { NameLookup, NodeCategory, NodeDef, Pin } from './types';
 
-const ALL: NodeDef[] = [...eventNodes, ...actionNodes, ...flowNodes, ...dataNodes, ...textNodes, ...dateNodes, ...listNodes, ...recordNodes, ...webNodes, ...tableNodes, ...serverNodes];
+const ALL: NodeDef[] = [...eventNodes, ...actionNodes, ...flowNodes, ...dataNodes, ...textNodes, ...dateNodes, ...listNodes, ...recordNodes, ...webNodes, ...tableNodes, ...serverNodes, ...customNodes];
 
 export const NODE_DEFS: Record<string, NodeDef> = Object.fromEntries(ALL.map((d) => [d.type, d]));
 
@@ -20,6 +21,7 @@ export const CATEGORIES: { id: NodeCategory; label: string; color: string; hint:
   { id: 'events', label: 'When…', color: '#c2410c', hint: 'Start here: things that happen' },
   { id: 'actions', label: 'Do…', color: '#1971c2', hint: 'Things your app does' },
   { id: 'flow', label: 'Decide & repeat', color: '#9c36b5', hint: 'Choices and loops' },
+  { id: 'custom', label: 'My blocks', color: '#a61e4d', hint: 'Blocks you make yourself' },
   { id: 'data', label: 'Values', color: '#237d36', hint: 'Numbers, maths and comparisons' },
   { id: 'text', label: 'Text', color: '#0b7285', hint: 'Join, change and search text' },
   { id: 'dates', label: 'Dates & times', color: '#495057', hint: 'Today’s date, and adding, comparing and showing dates' },
@@ -29,7 +31,7 @@ export const CATEGORIES: { id: NodeCategory; label: string; color: string; hint:
 ];
 
 export function nodesInCategory(cat: NodeCategory): NodeDef[] {
-  return ALL.filter((d) => d.category === cat);
+  return ALL.filter((d) => d.category === cat && !d.hidden);
 }
 
 export function getNodeDef(type: string): NodeDef | undefined {
@@ -102,6 +104,7 @@ export function suggestBlocks(pin: Pin, side: 'in' | 'out', names?: NameLookup):
   };
   const out: BlockSuggestion[] = [];
   for (const def of ALL) {
+    if (def.hidden) continue;
     const config = defaultConfig(def);
     const pins =
       side === 'out'

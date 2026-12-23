@@ -51,7 +51,7 @@ The sixth wave finishes the P2 items, starting with how apps look and then makin
 2. ✅ **UX-4:** right-click menus in the Design and Logic tabs.
 3. ✅ **UX-5:** selecting several elements at once on the design canvas, which works well with the right-click menus.
 4. ✅ **UX-6:** comments and group frames in the logic graph, for bigger graphs (alongside Tidy up).
-5. **LB-6:** custom reusable blocks. The biggest item here, and a large change to the engine.
+5. ✅ **LB-6:** custom reusable blocks. The biggest item here, and a large change to the engine.
 6. **AI-1:** "Describe your app" builds screens and blocks. It needs a model API, a server route and limits on cost, so it comes last.
 
 ---
@@ -133,11 +133,12 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | LB-3 | Records (objects with named fields) as a value type | P1 | Needed for tables and cards. Shipped: the record type, record variables, *Make record*, *Get field*, *Change field* and *Set field of variable* |
 | LB-4 | Math extras: round, min/max, remainder | P2 | Shipped: *Math* can also give the remainder of A ÷ B, and the smaller or bigger of two numbers. A new *Round number* block rounds to the nearest, down or up, to whole numbers or up to 10 decimal places. Halves round away from zero, and numbers like 1.005 round as written |
 | LB-5 | Date and time blocks | P2 | Shipped: a *Dates & times* group with *Today / now*, *Show date* (such as 15 November 2026, 15/11/2026 or 2:30 PM), *Add to date* (minutes to years; a minus number takes away), *Time between dates* (whole units, minus when the second date comes first), *Compare dates* (before, after, same day) and *Part of date* (year, month, day of the week…). Dates are text, like `2026-11-15` or `2026-11-15 14:30`, so they can be typed, kept in variables and tables, and sorted. They have no time zone: *now* is the clock of the device or server running the app. An empty date means today. A date written another way stops the block with a message saying how to write it. Months and years keep the day, or use the month's last day (31 January + 1 month = 28 February) |
-| LB-6 | Custom reusable blocks (functions) | P2 | |
+| LB-6 | Custom reusable blocks (functions) | P2 | Shipped: *Define block* names a block and its typed inputs, the steps wired below it are what it does, and *Give back* ends it with an optional result. It’s used from *My blocks* as a step, any number of times, including inside other custom blocks. Value blocks, several results and editing on a page of their own moved to LB-11 |
 | LB-7 | Local variables scoped to a single run | P3 | |
 | LB-8 | *Repeat while* loop and *Stop loop* | P3 | |
 | LB-9 | More events: key pressed, list item clicked, hover | P2 | Shipped: *When key pressed* (any key, or a common key, letter or digit; it gives the key's name), *When list item clicked* (the item and its position; a button in the card runs its own blocks instead) and *When mouse over* (onto or off an element, with the card's item inside a List). Keys count only in the running app: not shortcuts, and while typing in a text box only Enter and Escape. Phones have no mouse, so *When mouse over* doesn't run there |
 | LB-10 | Typed starting values for list items and record fields (numbers, yes/no) | P3 | The Variables panel stores them as text today; the forgiving conversions hide this in most cases |
+| LB-11 | More for custom blocks | P3 | Split from LB-6: blocks without white arrows (value blocks), several named results, a page per block, offering them in the menu of a dropped wire, and a warning when a block inside reads a value from outside it (it gets nothing today) |
 
 ## 6. Run mode and debugging
 | ID | Item | Priority | Notes |
