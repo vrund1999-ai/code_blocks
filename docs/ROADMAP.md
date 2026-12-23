@@ -49,7 +49,7 @@ The sixth wave finishes the P2 items, starting with how apps look and then makin
 
 1. ✅ **EL-9:** app-wide themes: colours, font and corners for every screen, with ready-made themes.
 2. ✅ **UX-4:** right-click menus in the Design and Logic tabs.
-3. **UX-5:** selecting several elements at once on the design canvas, which works well with the right-click menus.
+3. ✅ **UX-5:** selecting several elements at once on the design canvas, which works well with the right-click menus.
 4. **UX-6:** comments and group frames in the logic graph, for bigger graphs (alongside Tidy up).
 5. **LB-6:** custom reusable blocks. The biggest item here, and a large change to the engine.
 6. **AI-1:** "Describe your app" builds screens and blocks. It needs a model API, a server route and limits on cost, so it comes last.
@@ -92,11 +92,11 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 ## 3. Editor UX
 | ID | Item | Priority | Notes |
 | --- | --- | --- | --- |
-| UX-1 | Copy / paste / duplicate for elements and blocks | P1 | Shipped: Ctrl+C/X/V/D and *Duplicate* buttons; several blocks can be selected and keep the wires between them; the clipboard works across projects. Copying several elements at once waits for UX-5 |
+| UX-1 | Copy / paste / duplicate for elements and blocks | P1 | Shipped: Ctrl+C/X/V/D and *Duplicate* buttons; several blocks can be selected and keep the wires between them; the clipboard works across projects. Several elements copy together since UX-5 |
 | UX-2 | Layers panel: a tree outline of the screen | P1 | Easier selection of nested items. Shipped: select, rename, open/close rows, arrow keys, and hover to outline on the canvas |
 | UX-3 | Drag a wire into empty space → suggest compatible blocks | P1 | Big help for beginners. Shipped: a searchable menu of blocks that fit, from outputs and inputs; the picked block is added already wired, in one undo step |
-| UX-4 | Right-click context menus (design and logic) | P2 | Shipped: menus for elements (canvas and Layers), blocks, wires and empty space, where *Paste here* puts blocks at the pointer; Shift+F10 or the Menu key opens them in Layers and on blocks. Actions on several elements wait for UX-5 |
-| UX-5 | Multi-select in the design canvas | P2 | |
+| UX-4 | Right-click context menus (design and logic) | P2 | Shipped: menus for elements (canvas and Layers), blocks, wires and empty space, where *Paste here* puts blocks at the pointer; Shift+F10 or the Menu key opens them in Layers and on blocks. Several selected elements share one menu (UX-5) |
+| UX-5 | Multi-select in the design canvas | P2 | Shipped: Ctrl/⌘ or Shift+click on the canvas, Ctrl/⌘ or Shift in Layers, and Ctrl+A; copy, cut, paste, duplicate, delete, drag and the right-click menu act on them all. Box selection and shared settings moved to UX-15 |
 | UX-6 | Comments and group frames in the logic graph | P2 | |
 | UX-7 | Auto-arrange (tidy) the logic graph | P2 | Shipped: a ✨ *Tidy up* button on the logic graph, which Undo takes back. Groups of wired blocks are stacked top to bottom in their old order; in each, the white arrows read left to right from the *When…* block on one row, and value blocks sit in the column left of the block they feed. Blocks are spaced by their real size |
 | UX-8 | "Where is this used?" for elements and variables | P2 | Shipped: a *Used by* list in the Settings panel for an element (the blocks that point at it) and in the Variables panel for a variable (its blocks, then the element settings 🔗 linked to it). Blocks are described by their sentences, and an event block also names the block it runs first; clicking one opens it in the Logic tab, and clicking a setting selects the element on its screen. Data tables could get the same list later |
@@ -106,6 +106,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | UX-12 | Projects menu: close on click-outside instead of mouse-leave | P3 | Shipped: the menu no longer closes when the mouse leaves it, so it stays open when deleting a project makes it shorter. It closes on a click elsewhere, on Escape, or when a project is opened. `persistence.spec.ts` no longer reopens the menu after deleting, which made *lists, switches between and deletes projects* flaky in CI (seen on #27) |
 | UX-13 | Handle item-linked settings when an element is moved out of a List | P3 | Today the setting stays linked to an item field and shows nothing; offer to unlink it, or warn |
 | UX-14 | Drag rows in the layers panel to move elements | P3 | Follow-up to UX-2; today elements are moved by dragging on the canvas |
+| UX-15 | Box selection and shared settings for several elements | P3 | Split from UX-5: drag a box on the canvas to select (dragging an element moves it today), and change a setting such as the font or width on every selected element at once |
 
 ## 4. UI elements and styling
 | ID | Item | Priority | Notes |
