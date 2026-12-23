@@ -426,7 +426,7 @@ Themes included:
 | UX-2 | Layers panel | ✅ | 2026-11-11 | [#12](https://github.com/vrund1999-ai/code_blocks/pull/12) |
 | UX-3 | Wire-to-empty-space block suggestions | ✅ | 2026-11-11 | [#9](https://github.com/vrund1999-ai/code_blocks/pull/9) |
 | UX-4 | Context menus | ✅ | 2026-12-22 | [#64](https://github.com/vrund1999-ai/code_blocks/pull/64) |
-| UX-5 | Multi-select in design | ✅ | 2026-12-22 | |
+| UX-5 | Multi-select in design | ✅ | 2026-12-22 | [#65](https://github.com/vrund1999-ai/code_blocks/pull/65) |
 | UX-6 | Graph comments / groups | ⬜ | | |
 | UX-7 | Auto-arrange graph | ✅ | 2026-11-16 | [#53](https://github.com/vrund1999-ai/code_blocks/pull/53) |
 | UX-8 | "Where is this used?" | ✅ | 2026-11-15 | [#44](https://github.com/vrund1999-ai/code_blocks/pull/44) |
