@@ -2,7 +2,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { wantsBrowserMenu } from '../app/contextMenuStore';
 import { ELEMENT_DEFS } from '../model/elements';
-import { useProjectStore } from '../model/projectStore';
+import { selectedElementIds, useProjectStore } from '../model/projectStore';
 import type { UIElement } from '../model/types';
 import { AppView, type DesignHooks } from '../runtime/Renderer';
 import { useRuntimeStore } from '../runtime/runtimeStore';
@@ -21,8 +21,8 @@ function DesignNode({
   fixedWidth: boolean;
   children: ReactNode;
 }) {
-  const { draggingId } = useDesignDnd();
-  const selected = useProjectStore((s) => s.selection?.kind === 'element' && s.selection.id === el.id);
+  const { draggingIds } = useDesignDnd();
+  const selected = useProjectStore((s) => selectedElementIds(s.selection).includes(el.id));
   const select = useProjectStore((s) => s.select);
   const hovered = useLayerHover((s) => s.id === el.id);
   const drag = useDraggable({
@@ -46,14 +46,18 @@ function DesignNode({
         fixedWidth && 'fixed-width',
         selected && 'selected',
         hovered && 'layer-hover',
-        draggingId === el.id && 'dragging',
+        draggingIds.includes(el.id) && 'dragging',
       ]
         .filter(Boolean)
         .join(' ')}
       onClick={(e) => {
         e.stopPropagation();
-        select({ kind: 'element', id: el.id });
+        // Ctrl/⌘ or Shift adds the element to the selection, or takes it out.
+        if (e.ctrlKey || e.metaKey || e.shiftKey) useProjectStore.getState().toggleElement(el.id);
+        else select({ kind: 'element', id: el.id });
       }}
+      // Shift+click would otherwise highlight text, which Ctrl+C then copies instead.
+      onMouseDown={(e) => e.shiftKey && e.preventDefault()}
       onContextMenu={(e) => {
         e.stopPropagation();
         if (wantsBrowserMenu(e.target)) return;
@@ -129,7 +133,7 @@ export function DesignCanvas() {
   );
 
   return (
-    <div className="design-canvas" onClick={() => select(null)}>
+    <div className="design-canvas" onClick={(e) => !(e.ctrlKey || e.metaKey || e.shiftKey) && select(null)}>
       <div className="canvas-toolbar" onClick={(e) => e.stopPropagation()}>
         {Object.entries(DEVICES).map(([k, d]) => (
           <button

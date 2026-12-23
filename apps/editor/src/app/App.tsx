@@ -3,7 +3,7 @@ import { ComponentPalette } from '../designer/ComponentPalette';
 import { DesignCanvas } from '../designer/DesignCanvas';
 import { DesignDnd } from '../designer/DesignDnd';
 import { LayersPanel } from '../designer/LayersPanel';
-import { useProjectStore } from '../model/projectStore';
+import { selectedElementIds, useProjectStore } from '../model/projectStore';
 import { stopApp } from '../runtime/controller';
 import { boot, markChanged, openedStarter, saveBeforeClosing, saveCurrent, useSaveStore } from '../data/projectSync';
 import { useRuntimeStore } from '../runtime/runtimeStore';
@@ -74,12 +74,16 @@ function useShortcuts() {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         s.redo();
+      } else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && s.tab === 'design') {
+        e.preventDefault();
+        const screen = s.project.screens.find((x) => x.id === s.activeScreenId) ?? s.project.screens[0];
+        s.selectElements(screen.root.children.map((c) => c.id));
       } else if (mod && !e.shiftKey && !e.altKey && 'cxvd'.includes(e.key.toLowerCase()) && e.key.length === 1) {
         // Ctrl+D would bookmark the page, so it is always taken.
         if (clipboardShortcut(e) || e.key.toLowerCase() === 'd') e.preventDefault();
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && s.tab === 'design' && s.selection?.kind === 'element') {
         e.preventDefault();
-        s.deleteElement(s.selection.id);
+        s.deleteElements(selectedElementIds(s.selection));
       } else if (e.key === 'Escape') {
         s.select(null);
       }

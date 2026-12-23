@@ -12,8 +12,8 @@ import {
 } from '@dnd-kit/core';
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import { ELEMENT_DEFS } from '../model/elements';
-import { useProjectStore } from '../model/projectStore';
-import { canPlaceInside, findElement, findInProject, findParent } from '../model/tree';
+import { selectedElementIds, useProjectStore } from '../model/projectStore';
+import { canPlaceInside, findElement, findInProject, findParent, topElements } from '../model/tree';
 import type { ElementType, UIElement } from '../model/types';
 import { gridIndex } from './gridIndex';
 
@@ -26,10 +26,11 @@ interface DropTarget {
 
 interface DesignDndValue {
   dropTarget: DropTarget | null;
-  draggingId: string | null;
+  /** The elements being dragged: several when one of a selection is. */
+  draggingIds: string[];
 }
 
-const Ctx = createContext<DesignDndValue>({ dropTarget: null, draggingId: null });
+const Ctx = createContext<DesignDndValue>({ dropTarget: null, draggingIds: [] });
 export const useDesignDnd = () => useContext(Ctx);
 
 /** Prefer the innermost element under the pointer. */
@@ -61,7 +62,7 @@ function computeTarget(
   overId: string,
   x: number,
   y: number,
-  draggingId: string | null,
+  draggingIds: string[],
   draggingType: ElementType | null,
 ): DropTarget | null {
   const { project, activeScreenId } = useProjectStore.getState();
@@ -110,10 +111,10 @@ function computeTarget(
   }
 
   // Never drop an element inside itself, and keep List cards to what they can repeat.
-  if (target && draggingId) {
-    const dragged = findElement(screen.root, draggingId);
-    if (dragged && findElement(dragged, target.parentId)) return null;
-    if (dragged && !canPlaceInside(screen.root, target.parentId, dragged)) return null;
+  for (const id of target ? draggingIds : []) {
+    const dragged = findElement(screen.root, id);
+    if (dragged && findElement(dragged, target!.parentId)) return null;
+    if (dragged && !canPlaceInside(screen.root, target!.parentId, dragged)) return null;
   }
   if (target && draggingType && !canPlaceInside(screen.root, target.parentId, draggingType)) return null;
   return target;
@@ -131,7 +132,14 @@ export function DesignDnd({ children }: { children: ReactNode }) {
   };
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  const draggingId = active?.source === 'element' ? active.id : null;
+  // Dragging one of several selected elements takes them all.
+  const dragged = (id: string): string[] => {
+    const { project, selection } = useProjectStore.getState();
+    const selected = selectedElementIds(selection);
+    const screen = findInProject(project, id)?.screen;
+    return screen && selected.length > 1 && selected.includes(id) ? topElements(screen.root, selected).map((e) => e.id) : [id];
+  };
+  const draggingIds = active?.source === 'element' ? dragged(active.id) : [];
 
   const pointer = (e: DragMoveEvent) => {
     const ev = e.activatorEvent as PointerEvent;
@@ -142,7 +150,7 @@ export function DesignDnd({ children }: { children: ReactNode }) {
   const onDragMove = (e: DragMoveEvent) => {
     if (!e.over) return setDropTarget(null);
     const { x, y } = pointer(e);
-    setDropTarget(computeTarget(String(e.over.id), x, y, draggingId, active?.source === 'palette' ? active.elementType : null));
+    setDropTarget(computeTarget(String(e.over.id), x, y, draggingIds, active?.source === 'palette' ? active.elementType : null));
   };
   const onDragEnd = (e: DragEndEvent) => {
     const data = e.active.data.current as DragData | undefined;
@@ -152,7 +160,11 @@ export function DesignDnd({ children }: { children: ReactNode }) {
     if (!data || !target) return;
     const store = useProjectStore.getState();
     if (data.source === 'palette') store.addElement(data.elementType, target.parentId, target.index);
-    else store.moveElement(data.id, target.parentId, target.index);
+    else {
+      const ids = dragged(data.id);
+      if (ids.length > 1) store.moveElements(ids, target.parentId, target.index);
+      else store.moveElement(data.id, target.parentId, target.index);
+    }
   };
 
   let overlay: ReactNode = null;
@@ -165,11 +177,17 @@ export function DesignDnd({ children }: { children: ReactNode }) {
     );
   } else if (active?.source === 'element') {
     const found = findInProject(useProjectStore.getState().project, active.id);
-    if (found) overlay = <div className="drag-chip">{ELEMENT_DEFS[found.el.type].icon} {found.el.name}</div>;
+    if (found) {
+      overlay = (
+        <div className="drag-chip">
+          {draggingIds.length > 1 ? `${draggingIds.length} elements` : `${ELEMENT_DEFS[found.el.type].icon} ${found.el.name}`}
+        </div>
+      );
+    }
   }
 
   return (
-    <Ctx.Provider value={{ dropTarget, draggingId }}>
+    <Ctx.Provider value={{ dropTarget, draggingIds }}>
       <DndContext
         sensors={sensors}
         collisionDetection={deepestUnderPointer}

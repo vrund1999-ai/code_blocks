@@ -130,6 +130,23 @@ export function layerRows(root: UIElement, collapsed: Set<string>): LayerRow[] {
   return rows;
 }
 
+/**
+ * The elements of `ids` on this screen, in the order they show, leaving out the
+ * screen itself and anything inside another of them (it goes along with that one).
+ */
+export function topElements(root: UIElement, ids: string[]): UIElement[] {
+  const wanted = new Set(ids);
+  const out: UIElement[] = [];
+  const visit = (el: UIElement) => {
+    for (const c of el.children) {
+      if (wanted.has(c.id)) out.push(c);
+      else visit(c);
+    }
+  };
+  visit(root);
+  return out;
+}
+
 /** Ids of the elements that contain `id`, outermost first. */
 export function ancestorIds(root: UIElement, id: string): string[] {
   const parents = new Map<string, string>();

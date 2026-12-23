@@ -2,8 +2,8 @@
 
 import { copyOrCut, MOD_KEY, pasteCopied } from '../app/clipboardActions';
 import { openContextMenu, type MenuItem } from '../app/contextMenuStore';
-import { useProjectStore } from '../model/projectStore';
-import { findInProject, findParent, layerMoveTarget } from '../model/tree';
+import { selectedElementIds, useProjectStore } from '../model/projectStore';
+import { findInProject, findParent, layerMoveTarget, topElements } from '../model/tree';
 
 const MOVES = [
   ['Move up', 'ArrowUp'],
@@ -12,13 +12,19 @@ const MOVES = [
   ['Move out of box', 'ArrowLeft'],
 ] as const;
 
-/** Selects the element and opens its menu. `rename` adds a Rename item. */
+/**
+ * Opens an element's menu. Right-clicking one of several selected elements acts
+ * on them all; any other element is selected alone first. `rename` adds a
+ * Rename item.
+ */
 export function openElementMenu(id: string, at: { x: number; y: number }, rename?: () => void) {
   const s = useProjectStore.getState();
   const found = findInProject(s.project, id);
   if (!found) return;
   const { el, screen } = found;
-  s.select({ kind: 'element', id });
+  const selected = selectedElementIds(s.selection);
+  const several = selected.length > 1 && selected.includes(id);
+  if (!several) s.select({ kind: 'element', id });
   const paste: MenuItem = {
     label: 'Paste',
     keys: `${MOD_KEY}+V`,
@@ -31,11 +37,32 @@ export function openElementMenu(id: string, at: { x: number; y: number }, rename
     openContextMenu({ ...at, label: `Actions for ${screen.name}`, items: [paste] });
     return;
   }
-  const items: MenuItem[] = [
+  const clipboard: MenuItem[] = [
     { label: 'Cut', keys: `${MOD_KEY}+X`, run: () => void copyOrCut('cut') },
     { label: 'Copy', keys: `${MOD_KEY}+C`, run: () => void copyOrCut('copy') },
     paste,
     { label: 'Duplicate', keys: `${MOD_KEY}+D`, run: () => void useProjectStore.getState().duplicateSelection() },
+  ];
+  if (several) {
+    const count = topElements(screen.root, selected).length;
+    openContextMenu({
+      ...at,
+      label: `Actions for ${selected.length} elements`,
+      items: [
+        ...clipboard,
+        {
+          label: count === 1 ? 'Delete' : `Delete ${count} elements`,
+          keys: 'Delete',
+          danger: true,
+          separated: true,
+          run: () => useProjectStore.getState().deleteElements(selected),
+        },
+      ],
+    });
+    return;
+  }
+  const items: MenuItem[] = [
+    ...clipboard,
     ...(rename ? [{ label: 'Rename', keys: 'F2', run: rename }] : []),
     ...MOVES.map(([label, key], i): MenuItem => {
       const to = layerMoveTarget(screen.root, el.id, key);

@@ -1,10 +1,10 @@
 import { CATEGORIES, getNodeDef, inputPins } from '@code-blocks/engine/registry';
 import { ELEMENT_DEFS, type PropField } from '../model/elements';
-import { useProjectStore } from '../model/projectStore';
+import { selectedElementIds, useProjectStore } from '../model/projectStore';
 import { useMemo } from 'react';
 import { isRecord, toList } from '@code-blocks/engine/convert';
 import { recordFields } from '@code-blocks/engine/nodes/records';
-import { enclosingListInProject, findInProject } from '../model/tree';
+import { enclosingListInProject, findInProject, topElements } from '../model/tree';
 import type { ElementType, Project, PropValue, UIElement, ValueType } from '../model/types';
 import { ConfigFieldInput, InlineValueInput } from './fields';
 import { TryPanel } from './TryPanel';
@@ -289,6 +289,42 @@ function ElementInspector({ el, isRoot }: { el: UIElement; isRoot: boolean }) {
   );
 }
 
+function SeveralElements({ ids }: { ids: string[] }) {
+  const project = useProjectStore((s) => s.project);
+  const { select, deleteElements, duplicateSelection } = useProjectStore.getState();
+  const found = ids.flatMap((id) => findInProject(project, id) ?? []);
+  if (!found.length) return null;
+  const count = topElements(found[0].screen.root, ids).length;
+
+  return (
+    <>
+      <div className="inspector-head">
+        <div>
+          <div className="title">{ids.length} elements selected</div>
+          <div className="hint">Copy, move or delete them together. Pick one to change its settings.</div>
+        </div>
+      </div>
+      <ul className="selected-list">
+        {found.map(({ el }) => (
+          <li key={el.id}>
+            <button type="button" className="chip" onClick={() => select({ kind: 'element', id: el.id })}>
+              {ELEMENT_DEFS[el.type].icon} {el.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="inspector-actions">
+        <button className="btn" onClick={duplicateSelection} title="Copy: Ctrl+C · Paste: Ctrl+V · Duplicate: Ctrl+D">
+          Duplicate {count} elements
+        </button>
+        <button className="btn danger" onClick={() => deleteElements(ids)}>
+          Delete {count} elements
+        </button>
+      </div>
+    </>
+  );
+}
+
 function NodeInspector({ nodeId }: { nodeId: string }) {
   const node = useProjectStore((s) => s.project.graph.nodes.find((n) => n.id === nodeId));
   const edges = useProjectStore((s) => s.project.graph.edges);
@@ -349,7 +385,9 @@ export function Inspector() {
   const tab = useProjectStore((s) => s.tab);
 
   let body: React.ReactNode;
-  if (selection?.kind === 'element') {
+  if (selection?.kind === 'element' && selection.ids) {
+    body = <SeveralElements ids={selectedElementIds(selection)} />;
+  } else if (selection?.kind === 'element') {
     const found = findInProject(project, selection.id);
     body = found ? <ElementInspector el={found.el} isRoot={found.screen.root.id === found.el.id} /> : null;
   } else if (selection?.kind === 'node') {
