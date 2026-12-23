@@ -427,7 +427,7 @@ Themes included:
 | UX-3 | Wire-to-empty-space block suggestions | ✅ | 2026-11-11 | [#9](https://github.com/vrund1999-ai/code_blocks/pull/9) |
 | UX-4 | Context menus | ✅ | 2026-12-22 | [#64](https://github.com/vrund1999-ai/code_blocks/pull/64) |
 | UX-5 | Multi-select in design | ✅ | 2026-12-22 | [#65](https://github.com/vrund1999-ai/code_blocks/pull/65) |
-| UX-6 | Graph comments / groups | ⬜ | | |
+| UX-6 | Graph comments / groups | ✅ | 2026-12-23 | |
 | UX-7 | Auto-arrange graph | ✅ | 2026-11-16 | [#53](https://github.com/vrund1999-ai/code_blocks/pull/53) |
 | UX-8 | "Where is this used?" | ✅ | 2026-11-15 | [#44](https://github.com/vrund1999-ai/code_blocks/pull/44) |
 | UX-9 | Onboarding tutorial | ✅ | 2026-11-16 | [#54](https://github.com/vrund1999-ai/code_blocks/pull/54) |
@@ -437,6 +437,7 @@ Themes included:
 | UX-13 | Item-linked settings outside a List | ⬜ | | |
 | UX-14 | Drag to reorder in the layers panel | ⬜ | | |
 | UX-15 | Box selection and shared settings for several elements | ⬜ | | |
+| UX-16 | Copy, paste and colours for graph comments and groups | ⬜ | | |
 
 ### 4. UI elements and styling
 | ID | Item | Status | Completed | PR |
@@ -507,4 +508,4 @@ Themes included:
 
 ---
 
-**Totals:** 53 / 85 done · 0 in progress
+**Totals:** 54 / 86 done · 0 in progress
