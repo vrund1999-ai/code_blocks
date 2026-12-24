@@ -1,5 +1,6 @@
 import { expect, test } from './support/fixtures';
-import { guestList } from './support/projects';
+import { makeElement } from '../apps/editor/src/model/factory';
+import { build, guestList } from './support/projects';
 
 test.describe('signed in', () => {
   test.use({ signedIn: true });
@@ -124,4 +125,44 @@ test('guests are asked to sign in to publish', async ({ app, page }) => {
   await menu.getByRole('button', { name: '👤 Sign in' }).click();
   await expect(page.getByRole('dialog', { name: 'Account' })).toBeVisible();
   await expect(app.projectName).toBeVisible();
+});
+
+test.describe('screens in a published app', () => {
+  test.use({ signedIn: true });
+
+  test('the browser’s Back and Forward move between them, in step with Go back', async ({ appNoBoot: app, seed, page, browser }) => {
+    const b = build('Two screens');
+    const about = b.addScreen('About');
+    const open = b.element('button', 'Open', { label: 'Open about' });
+    b.element('text', 'Home title', { text: 'Home screen' });
+    const back = makeElement('button', 'Back', { label: 'In-app back' });
+    about.root.children.push(back, makeElement('text', 'About title', { text: 'About screen' }));
+    b.exec(b.node('event.click', { element: open.id }), 'next', b.node('action.goToScreen', { screen: about.id }));
+    b.exec(b.node('event.click', { element: back.id }), 'next', b.node('action.goBack'));
+    await seed(b.project);
+    await app.goto();
+    await page.locator('button[aria-expanded]', { hasText: '🔗 Publish' }).click();
+    const menu = page.getByRole('dialog', { name: 'Publish' });
+    await menu.getByRole('button', { name: '🔗 Publish' }).click();
+    const url = (await menu.locator('.publish-link code').textContent())!;
+
+    const context = await browser.newContext();
+    const visitor = await context.newPage();
+    await visitor.goto('about:blank');
+    await visitor.goto(url);
+    const view = visitor.locator('.published-app');
+    await view.getByRole('button', { name: 'Open about' }).click();
+    await expect(view.getByText('About screen')).toBeVisible();
+    await visitor.goBack();
+    await expect(view.getByText('Home screen')).toBeVisible();
+    await visitor.goForward();
+    await expect(view.getByText('About screen')).toBeVisible();
+    // The app's own Go back steps the browser back too, so Back then leaves the app.
+    await view.getByRole('button', { name: 'In-app back' }).click();
+    await expect(view.getByText('Home screen')).toBeVisible();
+    await expect.poll(() => visitor.evaluate(() => history.state?.cbScreens.history.length)).toBe(0);
+    await visitor.goBack();
+    await expect(visitor).toHaveURL('about:blank');
+    await context.close();
+  });
 });

@@ -6,7 +6,7 @@ import { parseProject } from '@code-blocks/engine/project';
 import { useEffect, useState } from 'react';
 import { openPublished } from '../data/publishApi';
 import { useProjectStore } from '../model/projectStore';
-import { runAsPublished, startApp, stopApp } from '../runtime/controller';
+import { browserMoved, runAsPublished, startApp, stopApp } from '../runtime/controller';
 import { AppView } from '../runtime/Renderer';
 import { useRuntimeStore } from '../runtime/runtimeStore';
 
@@ -14,6 +14,12 @@ export function PublishedApp({ slug }: { slug: string }) {
   const [state, setState] = useState<'loading' | 'ready' | string>('loading');
   const screenId = useRuntimeStore((s) => s.screenId);
   const name = useProjectStore((s) => s.project.name);
+
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => browserMoved(e.state);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
