@@ -484,7 +484,7 @@ Themes included:
 ### 7. AI assistance
 | ID | Item | Status | Completed | PR |
 | --- | --- | --- | --- | --- |
-| AI-1 | Describe → generate app | ✅ | 2026-12-23 | |
+| AI-1 | Describe → generate app | ✅ | 2026-12-23 | [#68](https://github.com/vrund1999-ai/code_blocks/pull/68) |
 | AI-2 | Explain this logic | ⬜ | | |
 | AI-3 | Suggested fixes | ⬜ | | |
 | AI-4 | Change an open project from a description | ⬜ | | |
