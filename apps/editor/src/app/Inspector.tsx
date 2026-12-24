@@ -69,7 +69,17 @@ function PropEditor({ el, field }: { el: UIElement; field: PropField }) {
       : pv;
 
   let editor: React.ReactNode;
-  if (bound || bindOnly) {
+  if (pv.kind === 'item' && !inCard) {
+    // Moved out of its List: say why nothing shows. Moving it back keeps the link.
+    editor = (
+      <div className="stray-link" role="alert">
+        ⚠ Linked to {pv.field ? `the “${pv.field}” field` : 'the item'} of a list card, but this element isn’t inside a List, so it shows nothing.
+        <button type="button" className="btn small" onClick={() => set(unbound)}>
+          Unlink
+        </button>
+      </div>
+    );
+  } else if (bound || bindOnly) {
     const listId = `fields-${el.id}-${field.key}`;
     editor = (
       <>

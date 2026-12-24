@@ -118,6 +118,9 @@ export interface LayerRow {
   inCard: boolean;
 }
 
+/** Has a setting linked to a list item. Outside a List's card, such a setting shows nothing (UX-13). */
+export const hasItemLink = (el: UIElement) => Object.values(el.props).some((p) => p.kind === 'item');
+
 /** The layers panel rows that show: every element, minus the insides of collapsed ones. */
 export function layerRows(root: UIElement, collapsed: Set<string>): LayerRow[] {
   const rows: LayerRow[] = [];

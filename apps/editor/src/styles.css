@@ -1840,6 +1840,17 @@ textarea.field-input {
   color: var(--muted);
   font-size: 11px;
 }
+.stray-link {
+  color: #c92a2a;
+  font-size: 12px;
+}
+.stray-link .btn {
+  display: block;
+  margin-top: 6px;
+}
+.layer-hint.warn {
+  color: #c92a2a;
+}
 .layer-name-input {
   flex: 1;
   min-width: 0;
