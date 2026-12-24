@@ -49,6 +49,8 @@ interface Actions {
   /** Selects these elements of the open screen. The screen itself can't be one of several. */
   selectElements(ids: string[], main?: string): void;
   renameProject(name: string): void;
+  /** Takes a changed copy of the open project, as one undo step. */
+  applyProject(project: Project): void;
   /** Changes the app's theme; `undefined` settings go back to the usual look. */
   setTheme(patch: Partial<Theme> | null): void;
 
@@ -254,6 +256,10 @@ export const useProjectStore = create<ProjectStore>()(
         set((s) => void (s.selection = elementSelection(chosen, main)));
       },
       renameProject: (name) => mutate((p) => void (p.name = name), 'project-name'),
+      applyProject: (next) => {
+        mutate((p) => void Object.assign(p, next));
+        set((s) => void (s.selection = null));
+      },
       setTheme: (patch) =>
         mutate((p) => {
           // null, or nothing left set, is the usual look: no theme in the file.

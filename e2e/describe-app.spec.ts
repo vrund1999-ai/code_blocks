@@ -22,6 +22,21 @@ const app_ = {
   wires: [{ from: 'click', fromPin: 'next', to: 'say', toPin: 'in' }],
 };
 
+const noChanges = {
+  summary: '',
+  addScreens: [],
+  addElements: [],
+  changeElements: [],
+  removeElements: [],
+  moveElements: [],
+  addVariables: [],
+  addBlocks: [],
+  changeBlocks: [],
+  removeBlocks: [],
+  addWires: [],
+  removeWires: [],
+};
+
 async function standIn(page: Page, answer: { status: number; body: unknown }) {
   await page.route('**/api/generate', (route) =>
     route.request().method() === 'GET'
@@ -69,5 +84,45 @@ test('a description opens as a new project that runs', async ({ app, page, conso
   await expect(again.getByRole('alert')).toContainText('won’t build that app');
   await expect(app.projectName).toHaveValue('Cheer');
   allowFailedRequestErrors(consoleErrors);
+});
+
+test('changes to the open app are shown first, then made as one undo step', async ({ app, page }) => {
+  await page.route('**/api/generate', (route) => route.fulfill({ json: { available: true, remaining: 3 } }));
+  let sent: { app: { screens: { elements: { id: string; type: string }[] }[] } } | undefined;
+  await page.route('**/api/generate/change', (route) => {
+    sent = route.request().postDataJSON();
+    const button = sent!.app.screens[0].elements.find((e) => e.type === 'button')!;
+    return route.fulfill({
+      json: {
+        remaining: 2,
+        changes: {
+          ...noChanges,
+          summary: 'Renamed the button and added a note.',
+          changeElements: [{ id: button.id, name: '', settings: [{ key: 'label', value: 'Wave' }] }],
+          addElements: [{ id: 'n', type: 'text', parent: '', screen: 'Home', before: '', name: 'Note', settings: [{ key: 'text', value: 'Made with help' }] }],
+        },
+      },
+    });
+  });
+
+  await expect(app.runButton).toBeVisible();
+  await page.getByRole('button', { name: /Projects/ }).click();
+  await page.getByRole('button', { name: /Change this app/ }).click();
+  const dialog = page.getByRole('dialog', { name: /Change this app/ });
+  await dialog.getByRole('textbox', { name: 'What should change?' }).fill('Call the button Wave and add a note');
+  await dialog.getByRole('button', { name: 'Suggest changes' }).click();
+  await expect(dialog).toContainText('Renamed the button and added a note.');
+  await expect(dialog.getByRole('list', { name: 'Changes' }).getByRole('listitem')).toHaveCount(2);
+  // Nothing has changed yet.
+  await expect(app.designCanvas.getByText('Made with help')).toBeHidden();
+
+  await dialog.getByRole('button', { name: 'Apply changes' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(app.designCanvas.getByText('Made with help')).toBeVisible();
+  await expect(app.designCanvas.getByRole('button', { name: 'Wave' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(app.designCanvas.getByText('Made with help')).toBeHidden();
+  await expect(app.designCanvas.getByRole('button', { name: 'Wave' })).toBeHidden();
 });
 });

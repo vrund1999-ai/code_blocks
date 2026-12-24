@@ -15,7 +15,8 @@
 //   PUBLIC_URL      where people open the editor, like https://blocks.example.com, for the
 //                   links in emails. Needed with SMTP_HOST.
 //   ANTHROPIC_API_KEY
-//                   turns on "Describe your app", which sends descriptions to Claude
+//                   turns on "Describe your app" and "Change this app", which send
+//                   descriptions (and the app) to Claude
 //                   and costs money for each. GENERATE=on turns it on with another
 //                   kind of sign-in (such as `ant auth login`); GENERATE=off turns it off.
 //   GENERATE_DAILY_LIMIT (10), GENERATE_TOTAL_DAILY_LIMIT (100)
@@ -29,7 +30,7 @@ import { dirname, join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { openDatabase } from './db';
-import { claudeGenerator } from './generate';
+import { claudeChanger, claudeGenerator } from './generate';
 import { DEFAULT_CAPS, GenerateUsage } from './generateUsage';
 import { SqliteDeployments } from './deployments';
 import { allowPrivateAddresses } from './http';
@@ -76,13 +77,14 @@ workflows.start();
 const setting = env.GENERATE?.toLowerCase();
 const generating = setting !== 'off' && (yes(env.GENERATE) || !!env.ANTHROPIC_API_KEY || !!env.ANTHROPIC_AUTH_TOKEN);
 const generate = generating ? claudeGenerator() : undefined;
+const generateChanges = generating ? claudeChanger() : undefined;
 const cap = (value: string | undefined, fallback: number) => (value && Number(value) >= 0 ? Number(value) : fallback);
 const generateUsage = new GenerateUsage(db, {
   account: cap(env.GENERATE_DAILY_LIMIT, DEFAULT_CAPS.account),
   total: cap(env.GENERATE_TOTAL_DAILY_LIMIT, DEFAULT_CAPS.total),
 });
 
-const api = createApp({ generate, generateUsage, rows, store, secrets, workflows, users, projects, publications, limits, trustProxy, mailer, publicUrl });
+const api = createApp({ generate, generateChanges, generateUsage, rows, store, secrets, workflows, users, projects, publications, limits, trustProxy, mailer, publicUrl });
 const app = staticDir ? createSite(api, staticDir) : api;
 
 serve({ fetch: app.fetch, port, hostname }, (info) => {

@@ -7,7 +7,7 @@ import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 import { authRoutes, canUseProject, loadUser, requireUser, type AuthEnv } from './authRoutes';
 import { fetchRoutes } from './fetchRoutes';
-import type { GenerateApp } from './generate';
+import type { GenerateApp, GenerateChanges } from './generate';
 import { generateRoutes } from './generateRoutes';
 import { GenerateUsage } from './generateUsage';
 import { clientAddress, rateLimit, RateLimiter, type Limits } from './limits';
@@ -49,6 +49,8 @@ export interface AppOptions {
   timeLimitMs?: number;
   /** Builds apps from descriptions. Left out, "Describe your app" is off. */
   generate?: GenerateApp;
+  /** Changes an app from a description. */
+  generateChanges?: GenerateChanges;
   /** The daily caps on it. Defaults to a database in memory. */
   generateUsage?: GenerateUsage;
   /** How often things may happen (limits.ts). Left out, nothing is limited. */
@@ -89,7 +91,7 @@ export function createApp(opts: AppOptions = {}) {
   app.use('/fetch', csrf(), requireUser);
   app.use('/projects', requireUser);
   app.use('/published/*', csrf());
-  app.use('/generate', csrf(), requireUser);
+  app.use('/generate/*', csrf(), requireUser);
   const limits = opts.limits;
   const addressOf = (c: Parameters<typeof clientAddress>[0]) => clientAddress(c, !!opts.trustProxy);
   if (limits) {
@@ -151,7 +153,7 @@ export function createApp(opts: AppOptions = {}) {
   app.route('/hooks', hookRoutes(workflows));
   app.route('/published', publishedRoutes(publications, rows, limits && new RateLimiter(limits.visitorRows)));
   app.route('/fetch', fetchRoutes());
-  app.route('/generate', generateRoutes(opts.generate, generateUsage));
+  app.route('/generate', generateRoutes(opts.generate, opts.generateChanges, generateUsage));
 
   app.get('/health', (c) => c.json({ ok: true }));
 
