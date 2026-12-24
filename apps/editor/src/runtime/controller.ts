@@ -12,6 +12,7 @@ import { appStoragePrefix } from '../model/persistence';
 import { useProjectStore } from '../model/projectStore';
 import { dateLimits, fitDate, fitNumber, numberLimits } from '../model/elements';
 import { findInProject } from '../model/tree';
+import { followScreens, type Screens } from './browserHistory';
 import { popScreen, pushScreen } from './history';
 import { clearRunLog, logError, logInput, logStep } from './runLog';
 import { initialRuntime, pushToast, setElementState, useRuntimeStore } from './runtimeStore';
@@ -27,12 +28,23 @@ let cancelWaits = new Set<() => void>();
 /** Set while running a published app for its visitors (app/PublishedApp.tsx): the slug of its link. */
 let publishedSlug: string | null = null;
 
+/** The browser's history, followed only for published apps (RT-7). */
+let browser: ReturnType<typeof followScreens> | null = null;
+
 /**
  * Runs apps as published ones: rows are read and added through the app's
  * link, as each table allows, and can't be changed or deleted.
  */
 export function runAsPublished(slug: string | null) {
   publishedSlug = slug;
+  browser = slug === null || typeof window === 'undefined' ? null : followScreens(window.history);
+}
+
+/** Call on each `popstate`: shows the screen the person moved to with Back or Forward. */
+export function browserMoved(state: unknown) {
+  const to = browser?.popped(state);
+  if (!to || !project().screens.some((s) => s.id === to.screenId)) return;
+  show(to);
 }
 
 /** Is this a published app, opened by its visitors? */
@@ -223,16 +235,17 @@ function makeHost(gen: number): HostApi {
     navigate: (screenId) => {
       if (!alive() || !project().screens.some((s) => s.id === screenId)) return;
       const { screenId: from, history } = useRuntimeStore.getState();
-      useRuntimeStore.setState({ screenId, history: pushScreen(history, from, screenId) });
-      void interpreter()?.trigger('screenLoad', (c) => c.screen === screenId);
+      const next = { screenId, history: pushScreen(history, from, screenId) };
+      if (from !== screenId) browser?.opened(next);
+      show(next);
     },
     goBack: () => {
       if (!alive()) return;
       const exists = (id: string) => project().screens.some((s) => s.id === id);
       const { screenId, history } = popScreen(useRuntimeStore.getState().history, exists);
       if (!screenId) return;
-      useRuntimeStore.setState({ screenId, history });
-      void interpreter()?.trigger('screenLoad', (c) => c.screen === screenId);
+      browser?.wentBack({ screenId, history });
+      show({ screenId, history });
     },
     storageGet: (key) => {
       const raw = localStorage.getItem(prefix + key);
@@ -290,6 +303,12 @@ function makeHost(gen: number): HostApi {
 }
 
 /** A fresh interpreter over the current graph, so edits apply immediately. */
+/** Shows a screen and runs its *When screen opens* blocks. */
+function show({ screenId, history }: Screens) {
+  useRuntimeStore.setState({ screenId, history });
+  void interpreter()?.trigger('screenLoad', (c) => c.screen === screenId);
+}
+
 function interpreter(): Interpreter | null {
   if (!host || !useRuntimeStore.getState().running) return null;
   const gen = generation;
@@ -321,6 +340,8 @@ export function startApp() {
   for (const v of p.variables) vars[v.id] = structuredClone(v.initial);
   const screenId = p.screens[0].id;
   useRuntimeStore.setState({ ...initialRuntime, running: true, screenId, vars });
+  // Before any block runs, as one may go to another screen.
+  browser?.start({ screenId, history: [] });
 
   const it = interpreter()!;
   for (const n of it.eventNodes('timer')) {

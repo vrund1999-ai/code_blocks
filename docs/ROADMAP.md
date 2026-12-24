@@ -149,7 +149,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | RT-4 | Cancel pending *Wait* blocks immediately on Stop | P2 | Shipped: Stop ends each pending wait, and a stopped run ends before its next block, without reporting an error. Before, the blocks after a wait still ran once it finished: their changes to the app were ignored, but a *Fetch from API* after a wait still sent its request. Server workflows already cancelled their waits when stopped |
 | RT-5 | Navigation history and a *Go back* block | P2 | Shipped: a running app remembers the screens it showed (up to 50), and *Go back* returns to the one before, running its *When screen opens* blocks again. On the first screen it does nothing; screens deleted while the app runs are skipped. On the server it stops with a friendly message, like *Go to screen* |
 | RT-6 | Run details for server workflow runs | P3 | The ☁ Server menu lists runs with their errors and messages; also show which blocks ran with their values, like the Run log |
-| RT-7 | The browser's Back button in published apps | P3 | Follow-up to RT-5. Visitors expect Back (or a phone's back gesture) to return to the screen before, as *Go back* does; today it leaves the app. Each screen change would add a browser history entry |
+| RT-7 | The browser's Back button in published apps | P3 | Shipped: each screen a published app opens adds a browser history entry, so Back and Forward move between screens, and *Go back* steps the browser back with it. Browsers may skip entries an app added before the visitor touched it |
 
 ## 7. AI assistance
 | ID | Item | Priority | Notes |
