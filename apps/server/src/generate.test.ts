@@ -1,14 +1,28 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { AppSpec } from '@code-blocks/engine/appSpec';
+import type { AppChanges, AppSpec } from '@code-blocks/engine/appSpec';
 import { describe, expect, it } from 'vitest';
 import { ELEMENT_DEFS } from '../../editor/src/model/elements';
 import { createApp } from './app';
 import { openDatabase } from './db';
-import { claudeGenerator, GenerateError, readReply, type GenerateApp } from './generate';
+import { appSpecSchema, claudeChanger, claudeGenerator, GenerateError, readReply, type GenerateApp } from './generate';
 import { ELEMENT_GUIDE, SYSTEM_PROMPT } from './generatePrompt';
 import { GenerateUsage } from './generateUsage';
 import { signedIn } from './testAuth';
 
+const changes: AppChanges = {
+  summary: 'Added a title.',
+  addScreens: [],
+  addElements: [],
+  changeElements: [],
+  removeElements: [],
+  moveElements: [],
+  addVariables: [],
+  addBlocks: [],
+  changeBlocks: [],
+  removeBlocks: [],
+  addWires: [],
+  removeWires: [],
+};
 const spec: AppSpec = { name: 'Tips', screens: [{ name: 'Home', elements: [] }], variables: [], blocks: [], wires: [] };
 const ask = (description: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description }) });
 const message = async (res: Response) => ((await res.json()) as { error: { message: string } }).error.message;
@@ -59,6 +73,23 @@ describe('“Describe your app” on the server', () => {
     expect((await ada('/api/generate', ask('x'.repeat(2001)))).status).toBe(400);
   });
 
+  it('changes an app under the same caps, for signed-in people only', async () => {
+    const app = createApp({
+      generate: async () => spec,
+      generateChanges: async () => changes,
+      generateUsage: new GenerateUsage(openDatabase(':memory:'), { account: 1, total: 5 }),
+    });
+    const change = (body: object): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const request = change({ description: 'Add a title', app: spec });
+    expect((await app.request('/api/generate/change', request)).status).toBe(401);
+    const ada = await signedIn(app);
+    expect((await ada('/api/generate/change', change({ description: 'Add a title' }))).status).toBe(400);
+    const huge = { ...spec, name: 'x'.repeat(70_000) };
+    expect((await ada('/api/generate/change', change({ description: 'Add a title', app: huge }))).status).toBe(413);
+    expect(await (await ada('/api/generate/change', request)).json()).toEqual({ changes, remaining: 0 });
+    expect((await ada('/api/generate', ask('Tips'))).status).toBe(429);
+  });
+
   it('counts afresh the next day', () => {
     let now = new Date('2026-12-23T23:59:00Z');
     const usage = new GenerateUsage(openDatabase(':memory:'), { account: 1, total: 5 }, () => now);
@@ -73,17 +104,17 @@ describe('Claude’s reply', () => {
   const reply = (stop_reason: string, text: string) => ({ stop_reason, content: [{ type: 'thinking' }, { type: 'text', text }] });
 
   it('is read when it’s a whole app', () => {
-    expect(readReply(reply('end_turn', JSON.stringify(spec)))).toEqual(spec);
+    expect(readReply(reply('end_turn', JSON.stringify(spec)), appSpecSchema)).toEqual(spec);
   });
 
   it.each([
-    ['refusal', '', 'won’t build'],
-    ['max_tokens', '{', 'too big'],
-    ['schema_enforcement_failed', '{', 'couldn’t be built'],
-    ['end_turn', 'not JSON', 'couldn’t be built'],
-    ['end_turn', '{"name":"x"}', 'couldn’t be built'],
+    ['refusal', '', 'won’t do that'],
+    ['max_tokens', '{', 'too much'],
+    ['schema_enforcement_failed', '{', 'couldn’t be done'],
+    ['end_turn', 'not JSON', 'couldn’t be done'],
+    ['end_turn', '{"name":"x"}', 'couldn’t be done'],
   ])('says why when there’s no app (%s)', (stop, text, why) => {
-    expect(() => readReply(reply(stop, text))).toThrow(why);
+    expect(() => readReply(reply(stop, text), appSpecSchema)).toThrow(why);
   });
 });
 
@@ -102,6 +133,14 @@ describe('asking Claude', () => {
       model: 'claude-opus-5-6',
       messages: [{ role: 'user', content: 'A tip calculator' }],
       output_config: { effort: 'medium', format: { type: 'json_schema' } },
+    });
+  });
+
+  it('sends the app along with what to change', async () => {
+    const fake = client(async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(changes) }] }));
+    expect(await claudeChanger(fake.client)('Add a title', spec)).toEqual(changes);
+    expect(fake.sent[0]).toMatchObject({
+      messages: [{ role: 'user', content: `The app:\n${JSON.stringify(spec)}\n\nWhat to change:\nAdd a title` }],
     });
   });
 

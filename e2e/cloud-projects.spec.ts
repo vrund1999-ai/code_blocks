@@ -119,7 +119,7 @@ test('signing in moves projects from this browser to the account as they are ope
   await expect(app.saveStatus).toHaveText('☁ Saved to your account');
   let menu = await app.openProjects();
   const onAccount = menu.locator('.menu-title', { hasText: 'On your account' });
-  await expect(menu.locator('.menu-title')).toHaveText(['Start something new', 'On your account', 'In this browser only']);
+  await expect(menu.locator('.menu-title')).toHaveText(['This app', 'Start something new', 'On your account', 'In this browser only']);
   await expect(menu.locator('.menu-item.project')).toHaveText([/^Counter/, /^Made as a guest/]);
   await expect(onAccount).toBeVisible();
 
@@ -127,7 +127,7 @@ test('signing in moves projects from this browser to the account as they are ope
   await expect(app.projectName).toHaveValue('Made as a guest');
   await expect(app.saveStatus).toHaveText('☁ Saved to your account');
   menu = await app.openProjects();
-  await expect(menu.locator('.menu-title')).toHaveText(['Start something new', 'On your account']);
+  await expect(menu.locator('.menu-title')).toHaveText(['This app', 'Start something new', 'On your account']);
   await expect(menu.locator('.menu-item.project')).toHaveCount(2);
 
   // Deleting one removes it from the account.

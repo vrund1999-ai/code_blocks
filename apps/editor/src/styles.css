@@ -2400,6 +2400,11 @@ a.icon-btn {
 .describe-app > .btn {
   margin-top: 10px;
 }
+.describe-changes {
+  max-height: 240px;
+  overflow: auto;
+  padding-left: 20px;
+}
 .describe-problem {
   color: #c92a2a;
 }
