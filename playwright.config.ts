@@ -43,7 +43,7 @@ export default defineConfig({
       // file the tests read (e2e/support/mail.ts).
       command: 'npm run start:server',
       url: 'http://127.0.0.1:8787/api/health',
-      env: { DB_FILE: ':memory:', ALLOW_PRIVATE_ADDRESSES: '1', RATE_LIMITS: 'off', MAIL_LOG_FILE: OUTBOX },
+      env: { DB_FILE: ':memory:', ALLOW_PRIVATE_ADDRESSES: '1', RATE_LIMITS: 'off', MAIL_LOG_FILE: OUTBOX, GENERATE: 'off' },
       reuseExistingServer: !CI,
       timeout: 60_000,
     },
@@ -53,7 +53,7 @@ export default defineConfig({
       // order, so in CI the editor was built by the first one.
       command: CI ? 'npm run start:server' : 'npm run build && npm run start:server',
       url: `http://127.0.0.1:${HOSTED_PORT}/api/health`,
-      env: { DB_FILE: ':memory:', PORT: String(HOSTED_PORT), STATIC_DIR: '../editor/dist', TRUST_PROXY: '1' },
+      env: { DB_FILE: ':memory:', PORT: String(HOSTED_PORT), STATIC_DIR: '../editor/dist', TRUST_PROXY: '1', GENERATE: 'off' },
       reuseExistingServer: !CI,
       timeout: 120_000,
     },

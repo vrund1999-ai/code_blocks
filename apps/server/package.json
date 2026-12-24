@@ -9,6 +9,7 @@
     "start": "tsx src/main.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@code-blocks/engine": "*",
     "@hono/node-server": "^2.1.13",
     "hono": "^4.13.18",

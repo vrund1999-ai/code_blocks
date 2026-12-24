@@ -2373,3 +2373,33 @@ a.icon-btn {
 .react-flow__node-frame .react-flow__resize-control {
   pointer-events: all;
 }
+
+/* "Describe your app". */
+.describe-app {
+  width: min(480px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 22px;
+}
+.describe-app::backdrop {
+  background: rgba(0, 0, 0, 0.3);
+}
+.describe-app h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+.describe-app textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+  resize: vertical;
+}
+.describe-app form .btn {
+  margin-right: 8px;
+}
+.describe-app > .btn {
+  margin-top: 10px;
+}
+.describe-problem {
+  color: #c92a2a;
+}
