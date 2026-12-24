@@ -135,6 +135,15 @@ export const ELEMENT_DEFS: Record<ElementType, ElementDef> = {
         when: { key: 'direction', value: 'grid' },
       },
       {
+        key: 'phoneColumns',
+        label: 'Phone columns',
+        type: 'number',
+        optional: true,
+        placeholder: 'Same',
+        help: 'Use fewer columns when the screen is narrow, such as on a phone.',
+        when: { key: 'direction', value: 'grid' },
+      },
+      {
         key: 'align',
         label: 'Align items',
         type: 'select',
@@ -380,6 +389,14 @@ export const ELEMENT_DEFS: Record<ElementType, ElementDef> = {
         optional: true,
         placeholder: '1',
         help: `Put cards side by side, like a gallery: 1 to ${MAX_COLUMNS}.`,
+      },
+      {
+        key: 'phoneColumns',
+        label: 'Phone cards per row',
+        type: 'number',
+        optional: true,
+        placeholder: 'Same',
+        help: 'Show fewer cards side by side when the screen is narrow, such as on a phone.',
       },
       {
         key: 'cardDirection',

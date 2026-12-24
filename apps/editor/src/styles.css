@@ -773,6 +773,7 @@ textarea.field-input {
  * model/theme.ts. Each falls back to the usual look.
  */
 .app-view {
+  container: cb-app / inline-size;
   position: relative;
   flex: 1;
   display: flex;
@@ -795,6 +796,13 @@ textarea.field-input {
 /* A grid Box: its columns come from the element's settings. Items can shrink to fit a cell. */
 .el-container.cb-grid > * {
   min-width: 0;
+}
+/* "Phone columns": the app is narrow, on a phone or in the Phone preview. */
+@container cb-app (max-width: 500px) {
+  .cb-phone-cols {
+    /* Over the usual columns, which are set on the element itself. */
+    grid-template-columns: repeat(var(--cb-phone-cols), minmax(0, 1fr)) !important;
+  }
 }
 /*
  * In a grid the drop bar would take a whole cell and push the items along, so

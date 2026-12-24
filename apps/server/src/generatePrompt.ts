@@ -12,7 +12,7 @@ export const BLOCKS: NodeDef[] = Object.values(NODE_DEFS).filter(describable);
 export const ELEMENT_GUIDE: Record<string, { about: string; settings: Record<string, string> }> = {
   container: {
     about: 'a Box that holds other elements',
-    settings: { direction: 'column | row | grid', columns: '1-6, for a grid', align: 'stretch | flex-start | center | flex-end', gap: 'number', padding: 'number', background: '#rrggbb', border: 'true | false' },
+    settings: { direction: 'column | row | grid', columns: '1-6, for a grid', phoneColumns: '1-6, for a grid: fewer on phones', align: 'stretch | flex-start | center | flex-end', gap: 'number', padding: 'number', background: '#rrggbb', border: 'true | false' },
   },
   text: { about: 'shows text', settings: { text: 'the words (can be @variable)', size: 'small | medium | large | title', bold: 'true | false', color: '#rrggbb' } },
   button: { about: 'a button', settings: { label: 'its words', variant: 'primary | secondary' } },
@@ -28,7 +28,7 @@ export const ELEMENT_GUIDE: Record<string, { about: string; settings: Record<str
   spacer: { about: 'empty space', settings: { size: 'number' } },
   list: {
     about: 'shows every item of a list variable; elements inside it make the card for each item',
-    settings: { items: '@list variable (required)', emptyText: 'shown when empty', showDelete: 'true | false', cardDirection: 'column | row', columns: '1-6' },
+    settings: { items: '@list variable (required)', emptyText: 'shown when empty', showDelete: 'true | false', cardDirection: 'column | row', columns: '1-6', phoneColumns: '1-6: fewer on phones' },
   },
 };
 
