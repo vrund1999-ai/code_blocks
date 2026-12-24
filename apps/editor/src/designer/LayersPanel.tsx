@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { isMenuKey, wantsBrowserMenu } from '../app/contextMenuStore';
 import { ELEMENT_DEFS } from '../model/elements';
 import { selectedElementIds, useProjectStore } from '../model/projectStore';
-import { ancestorIds, layerMoveTarget, layerRows } from '../model/tree';
+import { ancestorIds, hasItemLink, layerMoveTarget, layerRows } from '../model/tree';
 import { openElementMenu } from './elementMenu';
 
 /** The element whose layer row the pointer is over, outlined on the canvas. */
@@ -206,6 +206,11 @@ export function LayersPanel() {
                 <span className="layer-name">{isRoot ? screen.name : el.name}</span>
               )}
               {el.type === 'list' && !isRoot && <span className="layer-hint">card for each item</span>}
+              {!inCard && hasItemLink(el) && (
+                <span className="layer-hint warn" title="Linked to a list item, but not inside a List. Select it to fix this.">
+                  ⚠ not in a List
+                </span>
+              )}
             </div>
           );
         })}
