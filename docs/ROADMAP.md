@@ -52,7 +52,7 @@ The sixth wave finishes the P2 items, starting with how apps look and then makin
 3. ✅ **UX-5:** selecting several elements at once on the design canvas, which works well with the right-click menus.
 4. ✅ **UX-6:** comments and group frames in the logic graph, for bigger graphs (alongside Tidy up).
 5. ✅ **LB-6:** custom reusable blocks. The biggest item here, and a large change to the engine.
-6. **AI-1:** "Describe your app" builds screens and blocks. It needs a model API, a server route and limits on cost, so it comes last.
+6. ✅ **AI-1:** "Describe your app" builds screens and blocks. It needs a model API, a server route and limits on cost, so it comes last.
 
 ---
 
@@ -154,9 +154,10 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 ## 7. AI assistance
 | ID | Item | Priority | Notes |
 | --- | --- | --- | --- |
-| AI-1 | "Describe your app" → generate screens and blocks | P2 | |
+| AI-1 | "Describe your app" → generate screens and blocks | P2 | Shipped: *Projects* → *✨ Describe your app* builds a new project with Claude. It needs an account and a server with an API key, with a daily cap per account and in all. Tables, server blocks, web requests and custom blocks aren't offered to it yet. Changing an open project is AI-4 |
 | AI-2 | "Explain this logic" in plain English | P3 | |
 | AI-3 | Suggested fixes for blocks that show errors | P3 | |
+| AI-4 | Change an open project from a description | P3 | Split from AI-1, which only makes new projects. Could also offer tables, server blocks and custom blocks |
 
 ## 8. Quality and engineering
 | ID | Item | Priority | Notes |

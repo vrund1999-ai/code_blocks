@@ -7,6 +7,9 @@ import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 import { authRoutes, canUseProject, loadUser, requireUser, type AuthEnv } from './authRoutes';
 import { fetchRoutes } from './fetchRoutes';
+import type { GenerateApp } from './generate';
+import { generateRoutes } from './generateRoutes';
+import { GenerateUsage } from './generateUsage';
 import { clientAddress, rateLimit, RateLimiter, type Limits } from './limits';
 import type { Mailer } from './mailer';
 import { projectRoutes } from './projectRoutes';
@@ -44,6 +47,10 @@ export interface AppOptions {
   /** Published apps. Defaults to a database in memory. */
   publications?: SqlitePublications;
   timeLimitMs?: number;
+  /** Builds apps from descriptions. Left out, "Describe your app" is off. */
+  generate?: GenerateApp;
+  /** The daily caps on it. Defaults to a database in memory. */
+  generateUsage?: GenerateUsage;
   /** How often things may happen (limits.ts). Left out, nothing is limited. */
   limits?: Limits;
   /** Read where requests come from from X-Forwarded-For, for a server behind a proxy. */
@@ -71,6 +78,7 @@ export function createApp(opts: AppOptions = {}) {
   const users = opts.users ?? new SqliteUsers(openDatabase(':memory:'));
   const projects = opts.projects ?? new SqliteProjects(openDatabase(':memory:'));
   const publications = opts.publications ?? new SqlitePublications(openDatabase(':memory:'));
+  const generateUsage = opts.generateUsage ?? new GenerateUsage(openDatabase(':memory:'));
   const app = new Hono<AuthEnv>().basePath('/api');
 
   app.use('*', loadUser(users));
@@ -81,6 +89,7 @@ export function createApp(opts: AppOptions = {}) {
   app.use('/fetch', csrf(), requireUser);
   app.use('/projects', requireUser);
   app.use('/published/*', csrf());
+  app.use('/generate', csrf(), requireUser);
   const limits = opts.limits;
   const addressOf = (c: Parameters<typeof clientAddress>[0]) => clientAddress(c, !!opts.trustProxy);
   if (limits) {
@@ -142,6 +151,7 @@ export function createApp(opts: AppOptions = {}) {
   app.route('/hooks', hookRoutes(workflows));
   app.route('/published', publishedRoutes(publications, rows, limits && new RateLimiter(limits.visitorRows)));
   app.route('/fetch', fetchRoutes());
+  app.route('/generate', generateRoutes(opts.generate, generateUsage));
 
   app.get('/health', (c) => c.json({ ok: true }));
 

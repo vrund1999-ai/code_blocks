@@ -15,6 +15,7 @@ import { startApp, stopApp } from '../runtime/controller';
 import { pushToast, useRuntimeStore } from '../runtime/runtimeStore';
 import { TEMPLATES } from '../templates';
 import { AccountMenu } from './AccountMenu';
+import { DescribeApp } from './DescribeApp';
 import { PublishMenu } from './PublishMenu';
 import { ServerMenu } from './ServerMenu';
 import type { Project } from '../model/types';
@@ -61,7 +62,7 @@ function ProjectRow({
   );
 }
 
-function ProjectsMenu({ onClose }: { onClose(): void }) {
+function ProjectsMenu({ onClose, onDescribe }: { onClose(): void; onDescribe(): void }) {
   const current = useProjectStore((s) => s.project.id);
   const signedIn = useAuthStore((s) => s.status === 'signed-in');
   const [local, setLocal] = useState(listProjects);
@@ -99,6 +100,16 @@ function ProjectsMenu({ onClose }: { onClose(): void }) {
   return (
     <div className="menu">
       <div className="menu-title">Start something new</div>
+      <button
+        className="menu-item"
+        onClick={() => {
+          onDescribe();
+          onClose();
+        }}
+      >
+        <b>✨ Describe your app</b>
+        <span className="hint">Say what you want, and get a first version to change.</span>
+      </button>
       {TEMPLATES.map((t) => (
         <button
           key={t.id}
@@ -235,6 +246,7 @@ export function Toolbar() {
   const running = useRuntimeStore((s) => s.running);
   const error = useRuntimeStore((s) => s.error);
   const [menu, setMenu] = useState(false);
+  const [describing, setDescribing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -276,8 +288,9 @@ export function Toolbar() {
         <button className="btn" onClick={() => setMenu(!menu)} aria-expanded={menu}>
           📁 Projects ▾
         </button>
-        {menu && <ProjectsMenu onClose={() => setMenu(false)} />}
+        {menu && <ProjectsMenu onClose={() => setMenu(false)} onDescribe={() => setDescribing(true)} />}
       </div>
+      {describing && <DescribeApp onBuilt={(p) => openProject(p)} onClose={() => setDescribing(false)} />}
       <input className="project-name" value={name} onChange={(e) => renameProject(e.target.value)} aria-label="Project name" />
       <SaveIndicator />
 

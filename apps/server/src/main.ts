@@ -14,6 +14,12 @@
 //                   emails are written to the log (and to MAIL_LOG_FILE, when set).
 //   PUBLIC_URL      where people open the editor, like https://blocks.example.com, for the
 //                   links in emails. Needed with SMTP_HOST.
+//   ANTHROPIC_API_KEY
+//                   turns on "Describe your app", which sends descriptions to Claude
+//                   and costs money for each. GENERATE=on turns it on with another
+//                   kind of sign-in (such as `ant auth login`); GENERATE=off turns it off.
+//   GENERATE_DAILY_LIMIT (10), GENERATE_TOTAL_DAILY_LIMIT (100)
+//                   how many apps one account, and everyone together, may ask for a day.
 //   ALLOW_PRIVATE_ADDRESSES=1, or --allow-private-addresses: let projects send requests to
 //                   this computer and its network (localhost, 192.168.…). Blocked by default,
 //                   since a hosted server must not let projects reach its own network.
@@ -23,6 +29,8 @@ import { dirname, join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { openDatabase } from './db';
+import { claudeGenerator } from './generate';
+import { DEFAULT_CAPS, GenerateUsage } from './generateUsage';
 import { SqliteDeployments } from './deployments';
 import { allowPrivateAddresses } from './http';
 import { DEFAULT_LIMITS } from './limits';
@@ -65,7 +73,16 @@ const publications = new SqlitePublications(db);
 const workflows = new Workflows({ deployments, store, rows, secrets });
 workflows.start();
 
-const api = createApp({ rows, store, secrets, workflows, users, projects, publications, limits, trustProxy, mailer, publicUrl });
+const setting = env.GENERATE?.toLowerCase();
+const generating = setting !== 'off' && (yes(env.GENERATE) || !!env.ANTHROPIC_API_KEY || !!env.ANTHROPIC_AUTH_TOKEN);
+const generate = generating ? claudeGenerator() : undefined;
+const cap = (value: string | undefined, fallback: number) => (value && Number(value) >= 0 ? Number(value) : fallback);
+const generateUsage = new GenerateUsage(db, {
+  account: cap(env.GENERATE_DAILY_LIMIT, DEFAULT_CAPS.account),
+  total: cap(env.GENERATE_TOTAL_DAILY_LIMIT, DEFAULT_CAPS.total),
+});
+
+const api = createApp({ generate, generateUsage, rows, store, secrets, workflows, users, projects, publications, limits, trustProxy, mailer, publicUrl });
 const app = staticDir ? createSite(api, staticDir) : api;
 
 serve({ fetch: app.fetch, port, hostname }, (info) => {
@@ -75,5 +92,6 @@ serve({ fetch: app.fetch, port, hostname }, (info) => {
   console.log(`Data: ${dbFile === ':memory:' ? 'in memory' : dbFile}`);
   console.log(`Deployed projects: ${deployments.all().length}`);
   console.log(`Rate limits: ${limits ? 'on' : 'off'} · Requests to private addresses: ${allowPrivate ? 'allowed' : 'blocked'}`);
+  console.log(`Describe your app: ${generate ? `on (${generateUsage.caps.account} a day per account, ${generateUsage.caps.total} in all)` : 'off (set ANTHROPIC_API_KEY)'}`);
   console.log(smtp ? `Email: sent through ${smtp.host}:${smtp.port}` : 'Email: not sent, written to this log (set SMTP_HOST to send it)');
 });
