@@ -479,7 +479,7 @@ Themes included:
 | RT-4 | Cancel waits on Stop | ✅ | 2026-11-15 | [#39](https://github.com/vrund1999-ai/code_blocks/pull/39) |
 | RT-5 | Navigation history / Go back | ✅ | 2026-11-15 | [#40](https://github.com/vrund1999-ai/code_blocks/pull/40) |
 | RT-6 | Run details for server workflow runs | ⬜ | | |
-| RT-7 | Browser Back button in published apps | ✅ | 2026-12-24 | |
+| RT-7 | Browser Back button in published apps | ✅ | 2026-12-24 | [#73](https://github.com/vrund1999-ai/code_blocks/pull/73) |
 
 ### 7. AI assistance
 | ID | Item | Status | Completed | PR |
