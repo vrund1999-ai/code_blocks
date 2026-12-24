@@ -41,9 +41,50 @@ export const flowNodes: NodeDef[] = [
       const times = Math.max(0, Math.floor(toNumber(await ctx.input('times'))));
       for (let i = 1; i <= times; i++) {
         ctx.setOutputs({ count: i });
-        await ctx.runBranch('body');
+        if (!(await ctx.runLoop('body'))) break;
       }
       return 'done';
+    },
+  },
+  {
+    type: 'flow.while',
+    category: 'flow',
+    label: 'Repeat while',
+    description: 'Runs the “Each time” steps again and again for as long as the condition is true, then continues with “When done”.',
+    inputs: [
+      execIn,
+      { id: 'condition', label: 'Condition', kind: 'data', valueType: 'boolean', inline: { type: 'boolean', default: false } },
+    ],
+    outputs: [
+      { id: 'body', label: 'Each time', kind: 'exec' },
+      { id: 'done', label: 'When done', kind: 'exec' },
+      { id: 'count', label: 'Count (1, 2, 3…)', kind: 'data', valueType: 'number' },
+    ],
+    configFields: [],
+    sentence: () => 'Repeat while the condition is true',
+    async execute(ctx) {
+      for (let i = 1; ; i++) {
+        ctx.nextRound();
+        // Set first, so the condition can count the rounds.
+        ctx.setOutputs({ count: i });
+        if (!toBool(await ctx.input('condition'))) break;
+        if (!(await ctx.runLoop('body'))) break;
+      }
+      return 'done';
+    },
+  },
+  {
+    type: 'flow.stop',
+    category: 'flow',
+    label: 'Stop loop',
+    description: 'Ends the loop it is in. The loop carries on with “When done”.',
+    inputs: [execIn],
+    outputs: [],
+    configFields: [],
+    sentence: () => 'Stop the loop',
+    execute(ctx) {
+      ctx.stopLoop();
+      return null;
     },
   },
   {
@@ -64,7 +105,7 @@ export const flowNodes: NodeDef[] = [
       const list = [...toList(await ctx.input('list'))];
       for (let i = 0; i < list.length; i++) {
         ctx.setOutputs({ item: list[i], index: i + 1 });
-        await ctx.runBranch('body');
+        if (!(await ctx.runLoop('body'))) break;
       }
       return 'done';
     },
