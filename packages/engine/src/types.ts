@@ -118,8 +118,19 @@ export interface NodeContext {
   input(pinId: string): Promise<unknown>;
   /** Publish values on this node's data outputs (readable by downstream nodes). */
   setOutputs(values: Record<string, unknown>): void;
-  /** Run the chain connected to one of this node's exec outputs and wait for it. */
-  runBranch(pinId: string): Promise<void>;
+  /**
+   * Runs one round of a loop's steps. False when the loop should end: a
+   * *Stop loop* ran, a custom block gave back, or the app was stopped.
+   */
+  runLoop(pinId: string): Promise<boolean>;
+  /** Ends the innermost loop. */
+  stopLoop(): void;
+  /**
+   * Counts a round of a loop that has no set number of them, so one that
+   * never ends is caught even with no steps inside, and lets the next
+   * `input` work its value out afresh.
+   */
+  nextRound(): void;
   /** Is anything connected to this exec output? */
   hasBranch(pinId: string): boolean;
   /** Runs the custom block defined by `definitionId`, and gives what it gave back. */

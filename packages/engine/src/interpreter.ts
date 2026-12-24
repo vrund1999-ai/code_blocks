@@ -31,6 +31,8 @@ const MAX_DEPTH = 100;
 interface RunState {
   /** Shared by the run and every custom block in it. */
   steps: { count: number };
+  /** Set while inside a loop. */
+  loop?: { stopped: boolean };
   /** Set while inside a custom block. */
   frame?: { depth: number; returned: boolean; value?: unknown };
   payload: Record<string, unknown>;
@@ -134,14 +136,10 @@ export class Interpreter {
   }
 
   private async execNode(node: GraphNode, run: RunState): Promise<void> {
-    // Nothing more happens in a custom block once it has given back.
-    if (this.opts.stopped?.() || run.frame?.returned) return;
-    if (++run.steps.count > this.maxSteps) {
-      throw new GraphError(
-        node.id,
-        'Your logic ran too many steps. Is there a loop that never ends?',
-      );
-    }
+    // Nothing more happens in a custom block once it has given back, or in a
+    // loop once it has been stopped.
+    if (this.opts.stopped?.() || run.frame?.returned || run.loop?.stopped) return;
+    this.countStep(node, run);
     const def = this.defOf(node);
     const config = this.configOf(node, def);
     const problem = def.validate?.(config);
@@ -167,6 +165,24 @@ export class Interpreter {
     if (next) await this.runChain(node, next, run);
   }
 
+  private countStep(node: GraphNode, run: RunState) {
+    if (++run.steps.count > this.maxSteps) {
+      throw new GraphError(node.id, 'Your logic ran too many steps. Is there a loop that never ends?');
+    }
+  }
+
+  private async runLoop(node: GraphNode, pin: string, run: RunState): Promise<boolean> {
+    const outer = run.loop;
+    const loop = { stopped: false };
+    run.loop = loop;
+    try {
+      await this.runChain(node, pin, run);
+    } finally {
+      run.loop = outer;
+    }
+    return !loop.stopped && !run.frame?.returned && !this.opts.stopped?.();
+  }
+
   private makeContext(
     node: GraphNode,
     def: NodeDef,
@@ -190,7 +206,15 @@ export class Interpreter {
       setOutputs: (values) => {
         run.execOutputs.set(node.id, { ...(run.execOutputs.get(node.id) ?? {}), ...values });
       },
-      runBranch: (pinId) => this.runChain(node, pinId, run),
+      runLoop: (pinId) => this.runLoop(node, pinId, run),
+      stopLoop: () => {
+        if (!run.loop) throw new GraphError(node.id, '“Stop loop” only works in the steps inside a loop.');
+        run.loop.stopped = true;
+      },
+      nextRound: () => {
+        this.countStep(node, run);
+        cache.clear();
+      },
       hasBranch: (pinId) => (this.execOut.get(key(node.id, pinId))?.length ?? 0) > 0,
       callBlock: (definitionId, args) => this.callBlock(node, definitionId, args, run),
       giveBack: (value) => {
