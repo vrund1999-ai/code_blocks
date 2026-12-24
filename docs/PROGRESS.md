@@ -452,7 +452,7 @@ Themes included:
 | EL-8 | More styling options | ✅ | 2026-11-12 | [#14](https://github.com/vrund1999-ai/code_blocks/pull/14) |
 | EL-9 | Themes | ✅ | 2026-11-16 | [#55](https://github.com/vrund1999-ai/code_blocks/pull/55) |
 | EL-10 | Fill / % sizes and style blocks | ⬜ | | |
-| EL-11 | Fewer grid columns on narrow screens | ✅ | 2026-12-24 | |
+| EL-11 | Fewer grid columns on narrow screens | ✅ | 2026-12-24 | [#70](https://github.com/vrund1999-ai/code_blocks/pull/70) |
 | EL-12 | Reuse a theme in other projects | ⬜ | | |
 
 ### 5. Logic blocks
