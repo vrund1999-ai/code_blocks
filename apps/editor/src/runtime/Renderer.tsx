@@ -47,6 +47,12 @@ const TEXT_SIZES: Record<string, CSSProperties> = {
   title: { fontSize: 28 },
 };
 
+/** For a grid with its own number of columns on narrow screens (see `.cb-phone-cols`). */
+function phoneColumns(value: unknown): { className: string; style: CSSProperties } | null {
+  if (value === '' || value === null || value === undefined) return null;
+  return { className: 'cb-phone-cols', style: { '--cb-phone-cols': gridColumns(value, 1) } as CSSProperties };
+}
+
 export function ElementView({
   el,
   mode,
@@ -78,7 +84,9 @@ export function ElementView({
       // A grid fills its rows left to right, so it places and drops like a row.
       const row = p.direction === 'row' || grid;
       const align = String(p.align ?? 'stretch');
+      const narrow = grid ? phoneColumns(p.phoneColumns) : null;
       const style: CSSProperties = {
+        ...narrow?.style,
         ...(grid
           ? {
               display: 'grid',
@@ -98,7 +106,7 @@ export function ElementView({
       const empty = el.children.length === 0 && mode === 'design';
       content = (
         <div
-          className={`el el-container ${grid ? 'cb-grid' : row ? 'cb-row' : 'cb-col'} ${p.border ? 'bordered' : ''} ${isRoot ? 'root' : ''}`}
+          className={`el el-container ${grid ? 'cb-grid' : row ? 'cb-row' : 'cb-col'} ${p.border ? 'bordered' : ''} ${isRoot ? 'root' : ''} ${narrow?.className ?? ''}`}
           style={style}
         >
           {kids}
@@ -376,8 +384,10 @@ export function ElementView({
       const rowClass = clickable ? ' clickable' : '';
       const perRow = gridColumns(p.columns, 1);
       // Cards side by side, like a gallery.
-      const listClass = `el el-list ${perRow > 1 ? 'grid' : ''}`;
-      const listStyle: CSSProperties = perRow > 1 ? { ...box, gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` } : box;
+      const narrowList = perRow > 1 ? phoneColumns(p.phoneColumns) : null;
+      const listClass = `el el-list ${perRow > 1 ? 'grid' : ''} ${narrowList?.className ?? ''}`;
+      const listStyle: CSSProperties =
+        perRow > 1 ? { ...box, ...narrowList?.style, gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` } : box;
       const drop = design?.dropIndex(el.id) ?? null;
       const deleteButton = (item: unknown, i: number) =>
         toBool(p.showDelete) && (

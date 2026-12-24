@@ -95,3 +95,42 @@ test('a List can show its cards side by side, like a gallery', async ({ appNoBoo
   expect(date.y).toBeGreaterThan(apple.y);
   expect(Math.round(date.x)).toBe(Math.round(apple.x));
 });
+
+test('a grid can use fewer columns on phones', async ({ appNoBoot: app, page, seed }) => {
+  await seed(fourButtons({ direction: 'grid', columns: 4 }).project);
+  await app.goto();
+  const button = (name: string) => app.designCanvas.locator('button.el-button', { hasText: name });
+  const rows = async () => {
+    const ys = await Promise.all(['A', 'B', 'C', 'D'].map(async (n) => Math.round((await box(button(n))).y)));
+    return new Set(ys).size;
+  };
+
+  await app.select('Tiles');
+  await expect.poll(rows).toBe(1);
+  await app.inspectorField('Phone columns').locator('input').fill('2');
+  await expect.poll(rows).toBe(2);
+  // Wider screens keep the usual four.
+  await page.getByRole('button', { name: 'Tablet' }).click();
+  await expect.poll(rows).toBe(1);
+  // It holds while the app runs, too.
+  await page.getByRole('button', { name: /Phone/ }).click();
+  await app.runButton.click();
+  await expect.poll(rows).toBe(2);
+});
+
+test('a List can show fewer cards side by side on phones', async ({ appNoBoot: app, seed }) => {
+  const b = build('Gallery');
+  const fruit = b.variable('fruit', 'list', ['Apple', 'Banana', 'Cherry']);
+  const list = b.element('list', 'Fruit', { columns: 3, phoneColumns: 1 });
+  list.props.items = { kind: 'variable', variableId: fruit.id };
+  b.element('text', 'Name', {}, list).props.text = { kind: 'item', field: '' };
+  await seed(b.project);
+  await app.goto();
+
+  await app.run();
+  const cards = app.designCanvas.locator('.list-card .el-text');
+  await expect(cards).toHaveCount(3);
+  const [apple, banana] = [await box(cards.nth(0)), await box(cards.nth(1))];
+  expect(banana.y).toBeGreaterThan(apple.y);
+  expect(Math.round(banana.x)).toBe(Math.round(apple.x));
+});
