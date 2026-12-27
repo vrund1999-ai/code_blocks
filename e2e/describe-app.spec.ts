@@ -124,5 +124,10 @@ test('changes to the open app are shown first, then made as one undo step', asyn
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(app.designCanvas.getByText('Made with help')).toBeHidden();
   await expect(app.designCanvas.getByRole('button', { name: 'Wave' })).toBeHidden();
+
+  // The app as it was before the change is also kept in its version history.
+  await page.getByRole('button', { name: /Projects/ }).click();
+  await page.getByRole('button', { name: /Version history/ }).click();
+  await expect(page.getByRole('list', { name: 'Versions' })).toContainText('Before “Change this app”');
 });
 });

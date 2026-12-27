@@ -257,7 +257,11 @@ export const useProjectStore = create<ProjectStore>()(
       },
       renameProject: (name) => mutate((p) => void (p.name = name), 'project-name'),
       applyProject: (next) => {
-        mutate((p) => void Object.assign(p, next));
+        mutate((p) => {
+          Object.assign(p, next);
+          // The theme is left out for the usual look, so it has to be taken away.
+          if (!next.theme) delete p.theme;
+        });
         set((s) => void (s.selection = null));
       },
       setTheme: (patch) =>

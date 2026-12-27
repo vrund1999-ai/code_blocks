@@ -64,3 +64,16 @@ describe('setTheme', () => {
     expect('theme' in useProjectStore.getState().project).toBe(false);
   });
 });
+
+describe('applyProject', () => {
+  it('takes away a theme the applied project doesn’t have, as one undo step', () => {
+    const plain = useProjectStore.getState().project;
+    useProjectStore.getState().setTheme({ accent: '#2b8a3e' });
+    const themed = useProjectStore.getState().project;
+    useProjectStore.getState().applyProject({ ...plain, theme: undefined, name: 'Older' });
+    expect(useProjectStore.getState().project.theme).toBeUndefined();
+    expect(useProjectStore.getState().project.name).toBe('Older');
+    useProjectStore.getState().undo();
+    expect(useProjectStore.getState().project).toEqual(themed);
+  });
+});

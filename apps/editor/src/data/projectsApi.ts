@@ -35,6 +35,31 @@ export function saveToAccount(project: Project, baseVersion: number | null | 'an
   );
 }
 
+/** An earlier copy of a project, kept on the account. */
+export interface VersionMeta {
+  id: number;
+  name: string;
+  /** Why it was kept, or the name it was given; null for one kept automatically. */
+  label: string | null;
+  savedAt: number;
+  screens: number;
+  elements: number;
+  blocks: number;
+}
+
+export async function listVersions(id: string): Promise<VersionMeta[]> {
+  return (await call<{ versions: VersionMeta[] }>(`${url(id)}/versions`, {}, PROJECTS_OFFLINE)).versions;
+}
+
+export async function openVersion(id: string, version: number): Promise<Project> {
+  return (await call<{ project: Project }>(`${url(id)}/versions/${version}`, {}, PROJECTS_OFFLINE)).project;
+}
+
+/** Keeps a copy of the project as it is now, under `label`. */
+export function keepVersion(project: Project, label: string) {
+  return call<VersionMeta>(`${url(project.id)}/versions`, { method: 'POST', body: JSON.stringify({ project, label }) }, PROJECTS_OFFLINE);
+}
+
 export function deleteSaved(id: string) {
   return call<{ ok: true }>(url(id), { method: 'DELETE' }, PROJECTS_OFFLINE);
 }
