@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { NOT_YOURS, SIGN_IN_NEEDED } from './authRoutes';
-import { CHANGED_ELSEWHERE, NOT_SAVED } from './projectRoutes';
+import { CHANGED_ELSEWHERE, NO_SUCH_VERSION, NOT_SAVED } from './projectRoutes';
 import { signedIn } from './testAuth';
 
 const project = (id: string, name = 'My app') => ({
@@ -23,6 +23,34 @@ const put = (body: unknown) => ({
 const errorOf = async (res: Response) => ((await res.json()) as { error: { message: string } }).error.message;
 
 describe('saved projects', () => {
+  it('keep versions that only their owner can list and open, until deleted', async () => {
+    const app = createApp();
+    const ada = await signedIn(app);
+    const bob = await signedIn(app);
+    await ada('/api/projects/p1', put({ project: project('p1', 'Shop'), baseVersion: null }));
+    const post = (body: unknown) => ({ ...put(body), method: 'POST' });
+
+    const kept = await ada('/api/projects/p1/versions', post({ project: project('p1', 'Shop, tidy'), label: ' Demo ' }));
+    expect(kept.status).toBe(200);
+    const { id } = (await kept.json()) as { id: number };
+    expect(await (await ada('/api/projects/p1/versions')).json()).toEqual({
+      versions: [{ id, name: 'Shop, tidy', label: 'Demo', savedAt: expect.any(Number), screens: 1, elements: 0, blocks: 0 }],
+    });
+    const opened = (await (await ada(`/api/projects/p1/versions/${id}`)).json()) as { project: { name: string } };
+    expect(opened.project.name).toBe('Shop, tidy');
+
+    expect((await ada('/api/projects/p1/versions', post({ project: project('p1'), label: '' }))).status).toBe(400);
+    expect((await ada('/api/projects/p1/versions', post({ project: project('p2'), label: 'x' }))).status).toBe(400);
+    expect((await bob('/api/projects/p1/versions')).status).toBe(403);
+    expect((await bob(`/api/projects/p1/versions/${id}`)).status).toBe(403);
+    expect((await app.request('/api/projects/p1/versions')).status).toBe(401);
+
+    await ada('/api/projects/p1', { method: 'DELETE' });
+    const gone = await ada(`/api/projects/p1/versions/${id}`);
+    expect(gone.status).toBe(404);
+    expect(await errorOf(gone)).toBe(NO_SUCH_VERSION);
+  });
+
   it('are saved, listed, opened and deleted', async () => {
     const app = createApp();
     const ada = await signedIn(app);

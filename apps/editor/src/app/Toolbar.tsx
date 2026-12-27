@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '../data/authStore';
-import { deleteSaved, listSaved, type SavedProjectMeta } from '../data/projectsApi';
+import { deleteSaved, keepVersion, listSaved, type SavedProjectMeta } from '../data/projectsApi';
 import { keepThisCopy, openFromAccount, openInEditor, openNewestCopy, useSaveStore } from '../data/projectSync';
 import {
   deleteProject,
@@ -18,6 +18,7 @@ import { AccountMenu } from './AccountMenu';
 import { DescribeApp } from './DescribeApp';
 import { PublishMenu } from './PublishMenu';
 import { ServerMenu } from './ServerMenu';
+import { VersionHistory } from './VersionHistory';
 import type { Project } from '../model/types';
 import { focusBlock } from '../logic/focus';
 import { openTutorial } from './Tutorial';
@@ -62,7 +63,13 @@ function ProjectRow({
   );
 }
 
-function ProjectsMenu({ onClose, onDescribe }: { onClose(): void; onDescribe(mode: 'new' | 'change'): void }) {
+interface ProjectsMenuProps {
+  onClose(): void;
+  onDescribe(mode: 'new' | 'change'): void;
+  onHistory(): void;
+}
+
+function ProjectsMenu({ onClose, onDescribe, onHistory }: ProjectsMenuProps) {
   const current = useProjectStore((s) => s.project.id);
   const signedIn = useAuthStore((s) => s.status === 'signed-in');
   const [local, setLocal] = useState(listProjects);
@@ -109,6 +116,16 @@ function ProjectsMenu({ onClose, onDescribe }: { onClose(): void; onDescribe(mod
       >
         <b>🪄 Change this app</b>
         <span className="hint">Say what to add or fix, and check the changes first.</span>
+      </button>
+      <button
+        className="menu-item"
+        onClick={() => {
+          onHistory();
+          onClose();
+        }}
+      >
+        <b>🕘 Version history</b>
+        <span className="hint">Go back to how this app was earlier.</span>
       </button>
       <div className="menu-title">Start something new</div>
       <button
@@ -258,6 +275,7 @@ export function Toolbar() {
   const error = useRuntimeStore((s) => s.error);
   const [menu, setMenu] = useState(false);
   const [describing, setDescribing] = useState<'new' | 'change' | null>(null);
+  const [history, setHistory] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -299,7 +317,7 @@ export function Toolbar() {
         <button className="btn" onClick={() => setMenu(!menu)} aria-expanded={menu}>
           📁 Projects ▾
         </button>
-        {menu && <ProjectsMenu onClose={() => setMenu(false)} onDescribe={setDescribing} />}
+        {menu && <ProjectsMenu onClose={() => setMenu(false)} onDescribe={setDescribing} onHistory={() => setHistory(true)} />}
       </div>
       {describing && (
         <DescribeApp
@@ -307,11 +325,14 @@ export function Toolbar() {
           onBuilt={(p) => openProject(p)}
           onChange={(p) => {
             stopApp();
+            // Kept so it can be brought back after the undo history is gone. Best effort.
+            keepVersion(useProjectStore.getState().project, 'Before “Change this app”').catch(() => {});
             useProjectStore.getState().applyProject(p);
           }}
           onClose={() => setDescribing(null)}
         />
       )}
+      {history && <VersionHistory onClose={() => setHistory(false)} />}
       <input className="project-name" value={name} onChange={(e) => renameProject(e.target.value)} aria-label="Project name" />
       <SaveIndicator />
 

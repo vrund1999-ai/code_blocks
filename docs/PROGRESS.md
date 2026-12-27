@@ -413,7 +413,7 @@ Themes included:
 | PL-2 | Cloud project storage | ✅ | 2026-11-13 | [#31](https://github.com/vrund1999-ai/code_blocks/pull/31) |
 | PL-3 | Publish to a URL | ✅ | 2026-11-14 | [#32](https://github.com/vrund1999-ai/code_blocks/pull/32) |
 | PL-4 | Sharing / collaboration | ⬜ | | |
-| PL-5 | Version history | ⬜ | | |
+| PL-5 | Version history | ✅ | 2026-12-27 | |
 | PL-6 | Project gallery | ⬜ | | |
 | PL-7 | Password reset and account settings | ✅ | 2026-11-14 | [#37](https://github.com/vrund1999-ai/code_blocks/pull/37) |
 | PL-8 | Visitor access for published apps | ✅ | 2026-11-14 | [#36](https://github.com/vrund1999-ai/code_blocks/pull/36) |
@@ -511,4 +511,4 @@ Themes included:
 
 ---
 
-**Totals:** 61 / 89 done · 0 in progress
+**Totals:** 62 / 89 done · 0 in progress

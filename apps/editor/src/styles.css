@@ -2427,3 +2427,33 @@ a.icon-btn {
 .describe-problem {
   color: #c92a2a;
 }
+.version-keep {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.version-keep .field-input {
+  flex: 1;
+  min-width: 0;
+}
+.version-list {
+  max-height: 40vh;
+  overflow: auto;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.version-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.version-list li > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
