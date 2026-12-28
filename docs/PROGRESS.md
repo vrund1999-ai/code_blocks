@@ -486,7 +486,7 @@ Themes included:
 | --- | --- | --- | --- | --- |
 | AI-1 | Describe → generate app | ✅ | 2026-12-23 | [#68](https://github.com/vrund1999-ai/code_blocks/pull/68) |
 | AI-2 | Explain this logic | ⬜ | | |
-| AI-3 | Suggested fixes | ⬜ | | |
+| AI-3 | Suggested fixes | ✅ | 2026-12-28 | |
 | AI-4 | Change an open project from a description | ✅ | 2026-12-23 | [#69](https://github.com/vrund1999-ai/code_blocks/pull/69) |
 | AI-5 | Tables, server and custom blocks from descriptions | ⬜ | | |
 
@@ -512,4 +512,4 @@ Themes included:
 
 ---
 
-**Totals:** 70 / 90 done · 0 in progress
+**Totals:** 71 / 90 done · 0 in progress

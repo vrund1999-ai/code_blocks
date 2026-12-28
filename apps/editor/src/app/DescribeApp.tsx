@@ -42,18 +42,20 @@ const WORDING = {
 
 interface Props {
   mode: 'new' | 'change';
+  /** What the description box starts with. */
+  text?: string;
   onBuilt(project: Project): void;
   /** Makes the accepted changes to the open project. */
   onChange(project: Project): void;
   onClose(): void;
 }
 
-export function DescribeApp({ mode, onBuilt, onChange, onClose }: Props) {
+export function DescribeApp({ mode, text = '', onBuilt, onChange, onClose }: Props) {
   const words = WORDING[mode];
   const signedIn = useAuthStore((s) => s.status === 'signed-in');
   const [status, setStatus] = useState<{ available: boolean; remaining: number } | null>(null);
   const [problem, setProblem] = useState('');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(text);
   const [working, setWorking] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);

@@ -6,6 +6,7 @@ import { useProjectStore } from '../model/projectStore';
 import { makeNameLookup } from '../model/tree';
 import { useRuntimeStore } from '../runtime/runtimeStore';
 import { ConfigFieldInput, InlineValueInput } from '../app/fields';
+import { BlockProblem } from './BlockProblem';
 
 export const TYPE_COLORS: Record<string, string> = {
   text: '#e64980',
@@ -147,7 +148,7 @@ function BlockNodeInner({ id, selected }: NodeProps) {
         </div>
       ))}
 
-      {(error || problem) && <div className="block-problem">⚠ {error ?? problem}</div>}
+      {(error || problem) && <BlockProblem nodeId={id} message={(error ?? problem)!} />}
     </div>
   );
 }
