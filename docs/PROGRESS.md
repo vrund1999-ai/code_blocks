@@ -448,7 +448,7 @@ Themes included:
 | EL-4 | Grid / columns layout | ✅ | 2026-11-16 | [#51](https://github.com/vrund1999-ai/code_blocks/pull/51) |
 | EL-5 | Link, divider, spacer | ✅ | 2026-11-15 | [#43](https://github.com/vrund1999-ai/code_blocks/pull/43) |
 | EL-6 | Date picker | ✅ | 2026-11-15 | [#50](https://github.com/vrund1999-ai/code_blocks/pull/50) |
-| EL-7 | Icon | ✅ | 2026-12-28 | |
+| EL-7 | Icon | ✅ | 2026-12-28 | [#80](https://github.com/vrund1999-ai/code_blocks/pull/80) |
 | EL-8 | More styling options | ✅ | 2026-11-12 | [#14](https://github.com/vrund1999-ai/code_blocks/pull/14) |
 | EL-9 | Themes | ✅ | 2026-11-16 | [#55](https://github.com/vrund1999-ai/code_blocks/pull/55) |
 | EL-10 | Fill / % sizes and style blocks | ⬜ | | |
