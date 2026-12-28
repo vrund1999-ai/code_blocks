@@ -277,7 +277,8 @@ function TableEditor({ table }: { table: DataTable }) {
         </p>
       )}
       <p className="hint">
-        Each column holds one kind of value. Every row also gets an automatic <strong>id</strong> number.
+        Each column holds one kind of value. Every row also gets an automatic <strong>id</strong> number. The rows of a deleted
+        table are removed from the server after 30 days.
       </p>
 
       <div className="schema-scroll">

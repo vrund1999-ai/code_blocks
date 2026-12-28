@@ -51,6 +51,12 @@ export class SqlitePublications {
     return r && { ...info(r), project: JSON.parse(r.data) as Project };
   }
 
+  /** The published copy of a project, if it has one. */
+  copyOf(projectId: string): Project | undefined {
+    const r = this.row('project_id', projectId);
+    return r && (JSON.parse(r.data) as Project);
+  }
+
   forProject(projectId: string): PublicationInfo | undefined {
     const r = this.row('project_id', projectId);
     return r && info(r);

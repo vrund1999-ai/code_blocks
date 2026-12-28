@@ -69,7 +69,7 @@ export function VersionHistory({ onClose }: { onClose(): void }) {
         <>
           <p className="hint">
             A copy is kept about every ten minutes while you work, and before anything replaces it. Restoring brings back the screens,
-            blocks, variables and table columns, not the rows in tables.
+            blocks, variables and table columns, not the rows in tables. A table deleted more than 30 days ago comes back empty.
           </p>
           <form onSubmit={keep}>
             <label htmlFor="version-label">Keep the app as it is now</label>

@@ -73,6 +73,7 @@ test.describe('Data tab', () => {
     // Switching tables and deleting one.
     await app.tablesPanel.getByRole('button', { name: /^▦ My table\b/ }).click();
     await expect(area.getByLabel('Column 2 name')).toHaveValue('Email');
+    await expect(area).toContainText('The rows of a deleted table are removed from the server after 30 days.');
     await area.getByRole('button', { name: 'Delete table' }).click();
     await expect(app.tablesPanel.getByRole('button', { name: /▦/ })).toHaveCount(1);
     await expect(area.getByLabel('Table name')).toHaveValue('my table');

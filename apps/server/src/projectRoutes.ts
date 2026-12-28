@@ -105,7 +105,7 @@ export function projectRoutes(projects: SqliteProjects, workflows: Workflows, pu
     },
   );
 
-  // Its table rows and secrets stay with the account, in case it's opened from a file again.
+  // Its table rows and secrets are kept for a while, in case it's opened from a file again (cleanup.ts).
   app.delete('/:projectId', (c) => {
     const id = c.req.param('projectId');
     workflows.undeploy(id);
