@@ -506,9 +506,9 @@ Themes included:
 | QE-11 | Drag tests in Firefox / WebKit | ⬜ | | |
 | QE-12 | Stray 401 after signing out in an accounts test | ✅ | 2026-11-14 | [#34](https://github.com/vrund1999-ai/code_blocks/pull/34) |
 | QE-13 | Connect and move blocks without a mouse | ✅ | 2026-11-15 | [#45](https://github.com/vrund1999-ai/code_blocks/pull/45) |
-| QE-14 | Accessibility checks for built apps | ⬜ | | |
+| QE-14 | Accessibility checks for built apps | ✅ | 2026-12-28 | |
 | QE-15 | Speed up the server's sign-in limit test | ✅ | 2026-11-15 | [#48](https://github.com/vrund1999-ai/code_blocks/pull/48) |
 
 ---
 
-**Totals:** 68 / 89 done · 0 in progress
+**Totals:** 69 / 89 done · 0 in progress

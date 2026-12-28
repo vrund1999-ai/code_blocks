@@ -7,6 +7,7 @@ import type { UIElement } from '../model/types';
 import { AppView, type DesignHooks } from '../runtime/Renderer';
 import { useRuntimeStore } from '../runtime/runtimeStore';
 import { useDesignDnd, type DragData } from './DesignDnd';
+import { AppChecks } from './AppChecks';
 import { useBoxSelect } from './useBoxSelect';
 import { openElementMenu } from './elementMenu';
 import { useLayerHover } from './LayersPanel';
@@ -146,6 +147,7 @@ export function DesignCanvas() {
             {d.label}
           </button>
         ))}
+        {!running && <AppChecks />}
         {running && <span className="running-note">▶ Running — use your app below. Press Stop to keep editing.</span>}
       </div>
       <div className={`canvas-scroll ${running ? '' : 'selectable'}`} onPointerDown={onPointerDown}>
