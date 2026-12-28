@@ -1816,6 +1816,29 @@ textarea.field-input {
   outline: 2px solid #4c6ef5;
   outline-offset: -2px;
 }
+.layer-row {
+  position: relative;
+  user-select: none;
+}
+.layer-row.drop-before::before,
+.layer-row.drop-after::after {
+  content: '';
+  position: absolute;
+  left: var(--drop-indent);
+  right: 6px;
+  height: 2px;
+  background: #4c6ef5;
+}
+.layer-row.drop-before::before {
+  top: -1px;
+}
+.layer-row.drop-after::after {
+  bottom: -1px;
+}
+.layer-row.drop-inside {
+  outline: 2px solid #4c6ef5;
+  outline-offset: -2px;
+}
 .layer-toggle {
   width: 14px;
   flex-shrink: 0;

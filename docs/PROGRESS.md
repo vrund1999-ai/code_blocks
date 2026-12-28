@@ -435,7 +435,7 @@ Themes included:
 | UX-11 | Touch support | ⬜ | | |
 | UX-12 | Projects menu click-outside | ✅ | 2026-11-15 | [#47](https://github.com/vrund1999-ai/code_blocks/pull/47) |
 | UX-13 | Item-linked settings outside a List | ✅ | 2026-12-24 | [#72](https://github.com/vrund1999-ai/code_blocks/pull/72) |
-| UX-14 | Drag to reorder in the layers panel | ⬜ | | |
+| UX-14 | Drag to reorder in the layers panel | ✅ | 2026-12-28 | [#78](https://github.com/vrund1999-ai/code_blocks/pull/78) |
 | UX-15 | Box selection and shared settings for several elements | ⬜ | | |
 | UX-16 | Copy, paste and colours for graph comments and groups | ⬜ | | |
 
@@ -511,4 +511,4 @@ Themes included:
 
 ---
 
-**Totals:** 65 / 89 done · 0 in progress
+**Totals:** 66 / 89 done · 0 in progress

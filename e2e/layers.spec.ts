@@ -118,3 +118,61 @@ test('the layers follow the open screen', async ({ app }) => {
   await tree.getByRole('treeitem', { name: 'Screen (screen)' }).click();
   await expect(app.inspector).toContainText('Screen background');
 });
+
+test('dragging a row moves its element, into and out of boxes', async ({ appNoBoot: app, seed }) => {
+  await seed(project());
+  await app.goto();
+  const tree = app.page.getByRole('tree', { name: 'Layers' });
+  const row = (name: string) => tree.getByRole('treeitem', { name });
+  /** Drags a row onto another: `down` is how far down it, `left` how far from its left edge. */
+  const drag = async (from: string, to: string, down: number, left = 120) => {
+    await row(to).scrollIntoViewIfNeeded();
+    const s = (await row(from).boundingBox())!;
+    const t = (await row(to).boundingBox())!;
+    await app.page.mouse.move(s.x + 60, s.y + s.height / 2);
+    await app.page.mouse.down();
+    await app.page.mouse.move(t.x + left, t.y + t.height * down, { steps: 12 });
+    await app.page.mouse.up();
+  };
+  const level = (name: string, n: number) => expect(row(name)).toHaveAttribute('aria-level', String(n));
+
+  // Into the box, and the moved element is selected.
+  await drag('Title', 'Box', 0.5);
+  await expect.poll(() => rowNames(tree)).toEqual(['Home (screen)', 'Box', 'People List', 'Name', 'Remove', 'Title']);
+  await level('Title', 3);
+  await expect(row('Title')).toHaveAttribute('aria-selected', 'true');
+
+  // Back to the top of the screen, as one undo step.
+  await drag('Title', 'Box', 0.1);
+  await expect.poll(() => rowNames(tree)).toEqual(['Home (screen)', 'Title', 'Box', 'People List', 'Name', 'Remove']);
+  await level('Title', 2);
+  // Not the toolbar button: dnd-kit swallows clicks for a moment after a drop.
+  await app.page.keyboard.press('Control+z');
+  await level('Title', 3);
+
+  // Out of the List and the Box, by dropping below the last row, far to the left.
+  await drag('Remove', 'Title', 0.9, 8);
+  await level('Remove', 2);
+  await expect.poll(() => rowNames(tree)).toEqual(['Home (screen)', 'Box', 'People List', 'Name', 'Title', 'Remove']);
+
+  // A box can't go inside itself.
+  await drag('Box', 'People List', 0.5);
+  await level('Box', 2);
+  await level('People List', 3);
+});
+
+test('a new element can be dragged from the palette onto a Layers row', async ({ appNoBoot: app, seed }) => {
+  await seed(project());
+  await app.goto();
+  const tree = app.page.getByRole('tree', { name: 'Layers' });
+  const title = tree.getByRole('treeitem', { name: 'Title' });
+  await title.scrollIntoViewIfNeeded();
+  const s = (await app.paletteItem('Divider').boundingBox())!;
+  const t = (await title.boundingBox())!;
+  await app.page.mouse.move(s.x + 20, s.y + s.height / 2);
+  await app.page.mouse.down();
+  await app.page.mouse.move(t.x + 120, t.y + 3, { steps: 12 });
+  await expect(title).toHaveClass(/drop-before/);
+  await app.page.mouse.up();
+  await expect.poll(async () => (await rowNames(tree))[1]).toBe('Divider 1');
+});
