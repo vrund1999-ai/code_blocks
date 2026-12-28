@@ -52,6 +52,17 @@ const VERSION_COLUMNS = 'id, name, label, saved_at AS savedAt, screens, elements
  */
 export type SaveResult = { ok: true; saved: SavedProjectMeta } | { ok: false; current: SavedProjectMeta };
 
+/**
+ * A table taken out of a saved project, or (with `tableId` '') a whole project
+ * deleted, whose rows and other data are still to be cleared (cleanup.ts).
+ */
+export interface Removal {
+  projectId: string;
+  tableId: string;
+  /** When it went, in ms since 1970. */
+  since: number;
+}
+
 export class SqliteProjects {
   constructor(private db: DatabaseSync) {
     db.exec(`
@@ -76,6 +87,12 @@ export class SqliteProjects {
         blocks INTEGER NOT NULL
       ) STRICT;
       CREATE INDEX IF NOT EXISTS project_versions_by_project ON project_versions (project_id, id);
+      CREATE TABLE IF NOT EXISTS removals (
+        project_id TEXT NOT NULL,
+        table_id TEXT NOT NULL,
+        since INTEGER NOT NULL,
+        PRIMARY KEY (project_id, table_id)
+      ) STRICT;
     `);
   }
 
@@ -106,7 +123,9 @@ export class SqliteProjects {
     if (current && base !== 'any' && base !== current.version) return { ok: false, current };
     const version = (current?.version ?? 0) + 1;
     const data = JSON.stringify(project);
-    if (current) this.keepReplaced(project.id, data, base === 'any', now);
+    const before = current && this.savedData(project.id);
+    if (before && before.data !== data) this.keepReplaced(project.id, before, base === 'any', now);
+    this.noteTables(project, before && (JSON.parse(before.data) as Project), now);
     this.db
       .prepare(
         `INSERT INTO projects (id, user_id, name, data, version, updated_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -116,18 +135,47 @@ export class SqliteProjects {
     return { ok: true, saved: { id: project.id, name: project.name, version, updatedAt: now } };
   }
 
-  /** Keeps the saved copy that `next` is about to replace, when it's time to or `always`. */
-  private keepReplaced(id: string, next: string, always: boolean, now: number) {
-    const saved = this.db.prepare('SELECT data, updated_at AS updatedAt FROM projects WHERE id = ?').get(id) as {
-      data: string;
-      updatedAt: number;
-    };
-    if (saved.data === next) return;
+  private savedData(id: string) {
+    return this.db.prepare('SELECT data, updated_at AS updatedAt FROM projects WHERE id = ?').get(id) as
+      | { data: string; updatedAt: number }
+      | undefined;
+  }
+
+  /** Keeps the saved copy that's about to be replaced, when it's time to or `always`. */
+  private keepReplaced(id: string, saved: { data: string; updatedAt: number }, always: boolean, now: number) {
     const last = this.db.prepare('SELECT saved_at AS savedAt FROM project_versions WHERE project_id = ? ORDER BY id DESC LIMIT 1').get(id) as
       | { savedAt: number }
       | undefined;
     if (!always && last && now - last.savedAt < VERSION_EVERY_MS) return;
     this.addVersion(id, saved.data, always ? 'Replaced by another copy' : null, saved.updatedAt);
+  }
+
+  private noteRemoval(projectId: string, tableId: string, now: number) {
+    this.db.prepare('INSERT OR IGNORE INTO removals (project_id, table_id, since) VALUES (?, ?, ?)').run(projectId, tableId, now);
+  }
+
+  /** Notes the tables a save takes out of the project, and forgets about any that are back. */
+  private noteTables(project: Project, before: Project | undefined, now: number) {
+    const kept = new Set(project.tables.map((t) => t.id));
+    for (const t of before?.tables ?? []) if (!kept.has(t.id)) this.noteRemoval(project.id, t.id, now);
+    this.forgetRemoval(project.id, '');
+    for (const id of kept) this.forgetRemoval(project.id, id);
+  }
+
+  /** What was removed at `time` or earlier. */
+  removedBy(time: number): Removal[] {
+    return this.db
+      .prepare('SELECT project_id AS projectId, table_id AS tableId, since FROM removals WHERE since <= ? ORDER BY project_id, table_id')
+      .all(time) as unknown as Removal[];
+  }
+
+  forgetRemoval(projectId: string, tableId: string) {
+    this.db.prepare('DELETE FROM removals WHERE project_id = ? AND table_id = ?').run(projectId, tableId);
+  }
+
+  /** For when everything of the project's has been cleared. */
+  forgetRemovals(projectId: string) {
+    this.db.prepare('DELETE FROM removals WHERE project_id = ?').run(projectId);
   }
 
   private addVersion(projectId: string, data: string, label: string | null, savedAt: number): VersionMeta {
@@ -190,7 +238,8 @@ export class SqliteProjects {
   }
 
   /** Removes the saved copy and its history. False when it wasn't saved. */
-  remove(id: string): boolean {
+  remove(id: string, now = Date.now()): boolean {
+    if (this.meta(id)) this.noteRemoval(id, '', now);
     this.db.prepare('DELETE FROM project_versions WHERE project_id = ?').run(id);
     return Number(this.db.prepare('DELETE FROM projects WHERE id = ?').run(id).changes) > 0;
   }

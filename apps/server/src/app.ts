@@ -127,6 +127,8 @@ export function createApp(opts: AppOptions = {}) {
       rows.removeProject(id);
       secrets.removeProject(id);
       store.removeProject(id);
+      // Cleared right away, so there's nothing left to do later.
+      projects.forgetRemovals(id);
     }
   };
 

@@ -29,6 +29,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
+import { startCleanup } from './cleanup';
 import { openDatabase } from './db';
 import { claudeChanger, claudeGenerator } from './generate';
 import { DEFAULT_CAPS, GenerateUsage } from './generateUsage';
@@ -73,6 +74,7 @@ const projects = new SqliteProjects(db);
 const publications = new SqlitePublications(db);
 const workflows = new Workflows({ deployments, store, rows, secrets });
 workflows.start();
+startCleanup({ projects, publications, deployments, rows, secrets, store });
 
 const setting = env.GENERATE?.toLowerCase();
 const generating = setting !== 'off' && (yes(env.GENERATE) || !!env.ANTHROPIC_API_KEY || !!env.ANTHROPIC_AUTH_TOKEN);

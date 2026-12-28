@@ -29,6 +29,8 @@ export interface RowStore {
   update(projectId: string, tableId: string, rowId: number, values: Record<string, CellValue>): Row | null;
   /** False when there was no such row. */
   remove(projectId: string, tableId: string, rowId: number): boolean;
+  /** Deletes a table's rows and its numbering. */
+  removeTable(projectId: string, tableId: string): void;
   /** Deletes the rows of all the project's tables, and their numbering. */
   removeProject(projectId: string): void;
 }
@@ -134,6 +136,13 @@ export class SqliteRowStore implements RowStore {
       .prepare('DELETE FROM table_rows WHERE project_id = ? AND table_id = ? AND row_id = ?')
       .run(projectId, tableId, rowId);
     return Number(changes) > 0;
+  }
+
+  removeTable(projectId: string, tableId: string): void {
+    this.transaction(() => {
+      this.db.prepare('DELETE FROM table_rows WHERE project_id = ? AND table_id = ?').run(projectId, tableId);
+      this.db.prepare('DELETE FROM table_sequences WHERE project_id = ? AND table_id = ?').run(projectId, tableId);
+    });
   }
 
   removeProject(projectId: string): void {
