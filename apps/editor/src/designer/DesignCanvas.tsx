@@ -7,6 +7,7 @@ import type { UIElement } from '../model/types';
 import { AppView, type DesignHooks } from '../runtime/Renderer';
 import { useRuntimeStore } from '../runtime/runtimeStore';
 import { useDesignDnd, type DragData } from './DesignDnd';
+import { useBoxSelect } from './useBoxSelect';
 import { openElementMenu } from './elementMenu';
 import { useLayerHover } from './LayersPanel';
 
@@ -118,6 +119,7 @@ export function DesignCanvas() {
   const running = useRuntimeStore((s) => s.running);
   const runScreenId = useRuntimeStore((s) => s.screenId);
   const { dropTarget } = useDesignDnd();
+  const { box, onPointerDown } = useBoxSelect(!running);
   const [device, setDevice] = useState<keyof typeof DEVICES>('phone');
 
   const hooks = useMemo<DesignHooks>(
@@ -146,7 +148,7 @@ export function DesignCanvas() {
         ))}
         {running && <span className="running-note">▶ Running — use your app below. Press Stop to keep editing.</span>}
       </div>
-      <div className="canvas-scroll">
+      <div className={`canvas-scroll ${running ? '' : 'selectable'}`} onPointerDown={onPointerDown}>
         <DeviceFrame device={device} title={running ? 'Running' : screenName}>
           {running && runScreenId ? (
             <AppView screenId={runScreenId} mode="run" />
@@ -155,6 +157,9 @@ export function DesignCanvas() {
           )}
         </DeviceFrame>
       </div>
+      {box && (
+        <div className="select-box" style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }} />
+      )}
     </div>
   );
 }

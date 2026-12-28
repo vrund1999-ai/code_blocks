@@ -57,6 +57,8 @@ interface Actions {
   addElement(type: ElementType, parentId: string, index?: number): string;
   moveElement(id: string, parentId: string, index: number): void;
   setElementProp(id: string, key: string, value: PropValue): void;
+  /** The same setting on several elements, as one undo step. */
+  setElementsProp(ids: string[], key: string, value: PropValue): void;
   renameElement(id: string, name: string): void;
   deleteElement(id: string): void;
   /** Deletes several elements as one undo step. */
@@ -309,6 +311,14 @@ export const useProjectStore = create<ProjectStore>()(
           const el = findInProject(p, id)?.el;
           if (el) el.props[key] = value;
         }, `prop:${id}:${key}`),
+
+      setElementsProp: (ids, key, value) =>
+        mutate((p) => {
+          for (const id of ids) {
+            const el = findInProject(p, id)?.el;
+            if (el) el.props[key] = value;
+          }
+        }, `props:${ids.join(',')}:${key}`),
 
       renameElement: (id, name) =>
         mutate((p) => {

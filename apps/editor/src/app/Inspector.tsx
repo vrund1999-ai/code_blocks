@@ -7,6 +7,7 @@ import { recordFields } from '@code-blocks/engine/nodes/records';
 import { enclosingListInProject, findInProject, topElements } from '../model/tree';
 import type { ElementType, Project, PropValue, UIElement, ValueType } from '../model/types';
 import { ConfigFieldInput, InlineValueInput } from './fields';
+import { SharedSettings } from './SharedSettings';
 import { TryPanel } from './TryPanel';
 import { UsedBy } from './UsedBy';
 import { ColorField, ThemeSection } from './ThemeSection';
@@ -311,7 +312,7 @@ function SeveralElements({ ids }: { ids: string[] }) {
       <div className="inspector-head">
         <div>
           <div className="title">{ids.length} elements selected</div>
-          <div className="hint">Copy, move or delete them together. Pick one to change its settings.</div>
+          <div className="hint">Change what they share, or copy, move and delete them together. Pick one to change the rest.</div>
         </div>
       </div>
       <ul className="selected-list">
@@ -323,6 +324,7 @@ function SeveralElements({ ids }: { ids: string[] }) {
           </li>
         ))}
       </ul>
+      <SharedSettings els={found.map((f) => f.el)} />
       <div className="inspector-actions">
         <button className="btn" onClick={duplicateSelection} title="Copy: Ctrl+C · Paste: Ctrl+V · Duplicate: Ctrl+D">
           Duplicate {count} elements
