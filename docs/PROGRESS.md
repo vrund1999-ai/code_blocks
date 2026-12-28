@@ -467,7 +467,7 @@ Themes included:
 | LB-7 | Local variables | ⬜ | | |
 | LB-8 | Repeat while / stop loop | ✅ | 2026-12-24 | [#71](https://github.com/vrund1999-ai/code_blocks/pull/71) |
 | LB-9 | More events | ✅ | 2026-11-16 | [#52](https://github.com/vrund1999-ai/code_blocks/pull/52) |
-| LB-10 | Typed starting values for lists and records | ⬜ | | |
+| LB-10 | Typed starting values for lists and records | ✅ | 2026-12-27 | [#77](https://github.com/vrund1999-ai/code_blocks/pull/77) |
 | LB-11 | More for custom blocks: value blocks, several results, their own page | ⬜ | | |
 
 ### 6. Run mode and debugging
@@ -511,4 +511,4 @@ Themes included:
 
 ---
 
-**Totals:** 64 / 89 done · 0 in progress
+**Totals:** 65 / 89 done · 0 in progress

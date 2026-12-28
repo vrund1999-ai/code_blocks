@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from './support/fixtures';
 import { build, template } from './support/projects';
 
@@ -145,4 +146,39 @@ test.describe('screens', () => {
     await expect(app.block('action.setText').locator('select').first()).toHaveValue('');
     await expect(app.block('action.setText').locator('.block-problem')).toContainText('no element picked');
   });
+});
+
+test('list items and record fields can be numbers or yes/no', async ({ app, page }) => {
+  const panel = app.variablesPanel;
+  await panel.getByRole('button', { name: '+ List' }).click();
+  await panel.getByLabel('Items are').selectOption('number');
+  const items = panel.getByRole('textbox', { name: 'Items' });
+  await items.click();
+  // Enter starts a new line, and a half-typed number is left alone.
+  await page.keyboard.type('3');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('-1.5');
+  await expect(items).toHaveValue('3\n-1.5');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('two');
+  await expect(panel.getByRole('alert')).toHaveText('“two” isn’t a number, so it counts as 0.');
+
+  await panel.getByRole('button', { name: '+ Record' }).click();
+  await panel.getByRole('button', { name: '+ Add field' }).click();
+  await panel.getByLabel('Field 1 value').fill('yes');
+  await panel.getByLabel('Field 1 kind').selectOption('boolean');
+  await expect(panel.getByLabel('Field 1 value')).toHaveValue('true');
+  await app.waitForSave();
+
+  // Saved as numbers and yes/no, and shown the same after a reload.
+  await app.reload();
+  await panel.locator('.var-row', { hasText: 'List' }).click();
+  await expect(panel.getByLabel('Items are')).toHaveValue('number');
+  await expect(items).toHaveValue('3\n-1.5\n0');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Export/ }).click();
+  const file = await (await download).path();
+  const saved = JSON.parse(readFileSync(file, 'utf8')) as { variables: { type: string; initial: unknown }[] };
+  expect(saved.variables.find((v) => v.type === 'list')!.initial).toEqual([3, -1.5, 0]);
+  expect(saved.variables.find((v) => v.type === 'record')!.initial).toEqual({ field: true });
 });

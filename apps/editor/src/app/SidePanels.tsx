@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { toList, toRecord, toText } from '@code-blocks/engine/convert';
-import { nextName } from '../model/factory';
+import { toText } from '@code-blocks/engine/convert';
 import { useProjectStore } from '../model/projectStore';
 import type { Variable } from '../model/types';
 import { useRuntimeStore } from '../runtime/runtimeStore';
+import { ListInitialEditor, RecordInitialEditor } from './StartingItems';
 import { UsedBy } from './UsedBy';
 
 const TYPE_LABELS: Record<Variable['type'], string> = {
@@ -13,56 +13,6 @@ const TYPE_LABELS: Record<Variable['type'], string> = {
   list: 'List',
   record: 'Record',
 };
-
-/** Starting fields of a record variable: one row per field name and value. */
-function RecordInitialEditor({ v }: { v: Variable }) {
-  const updateVariable = useProjectStore((s) => s.updateVariable);
-  const entries = Object.entries(toRecord(v.initial));
-  const save = (next: [string, unknown][]) => updateVariable(v.id, { initial: Object.fromEntries(next) });
-  return (
-    <div className="field-list">
-      {entries.map(([name, value], i) => (
-        <div className="field-list-row" key={i}>
-          <input
-            className="field-input"
-            aria-label={`Field ${i + 1} name`}
-            placeholder="field"
-            value={name}
-            onChange={(e) => {
-              const to = e.target.value;
-              // Two fields can't share a name; ignore the edit rather than lose one.
-              if (entries.some(([n], j) => j !== i && n === to)) return;
-              save(entries.map((x, j) => (j === i ? [to, x[1]] : x)));
-            }}
-          />
-          <input
-            className="field-input"
-            aria-label={`Field ${i + 1} value`}
-            placeholder="value"
-            value={toText(value)}
-            onChange={(e) => save(entries.map((x, j) => (j === i ? [x[0], e.target.value] : x)))}
-          />
-          <button
-            type="button"
-            className="icon-btn"
-            title={`Remove field “${name}”`}
-            aria-label={`Remove field “${name}”`}
-            onClick={() => save(entries.filter((_, j) => j !== i))}
-          >
-            ✕
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        className="chip"
-        onClick={() => save([...entries, [nextName(entries.map(([n]) => n), 'field'), '']])}
-      >
-        + Add field
-      </button>
-    </div>
-  );
-}
 
 function InitialEditor({ v }: { v: Variable }) {
   const updateVariable = useProjectStore((s) => s.updateVariable);
@@ -90,15 +40,7 @@ function InitialEditor({ v }: { v: Variable }) {
     case 'record':
       return <RecordInitialEditor v={v} />;
     case 'list':
-      return (
-        <textarea
-          className="field-input"
-          rows={2}
-          placeholder="One item per line"
-          value={toList(v.initial).map(toText).join('\n')}
-          onChange={(e) => updateVariable(v.id, { initial: e.target.value.split('\n').filter((l) => l !== '') })}
-        />
-      );
+      return <ListInitialEditor v={v} />;
     default:
       return (
         <input
@@ -148,11 +90,12 @@ export function VariablesPanel() {
                   ))}
                 </select>
               </label>
-              {v.type === 'record' ? (
+              {v.type === 'record' || v.type === 'list' ? (
                 // Several inputs: a labelled group, since a <label> names only one control.
                 <div className="var-edit-group" role="group" aria-label="Starting value">
                   Starting value
-                  <InitialEditor v={v} />
+                  {/* Keyed by variable, so a half-typed value doesn't carry over to another. */}
+                  <InitialEditor key={v.id} v={v} />
                 </div>
               ) : (
                 <label>
