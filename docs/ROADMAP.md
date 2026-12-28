@@ -137,7 +137,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | LB-7 | Local variables scoped to a single run | P3 | |
 | LB-8 | *Repeat while* loop and *Stop loop* | P3 | Shipped: *Repeat while* checks its condition before each round and counts against the step limit, so a loop that never ends is stopped with a message. *Stop loop* ends the innermost loop of any kind |
 | LB-9 | More events: key pressed, list item clicked, hover | P2 | Shipped: *When key pressed* (any key, or a common key, letter or digit; it gives the key's name), *When list item clicked* (the item and its position; a button in the card runs its own blocks instead) and *When mouse over* (onto or off an element, with the card's item inside a List). Keys count only in the running app: not shortcuts, and while typing in a text box only Enter and Escape. Phones have no mouse, so *When mouse over* doesn't run there |
-| LB-10 | Typed starting values for list items and record fields (numbers, yes/no) | P3 | The Variables panel stores them as text today; the forgiving conversions hide this in most cases |
+| LB-10 | Typed starting values for list items and record fields (numbers, yes/no) | P3 | Shipped: the Variables panel picks *Text*, *Number* or *Yes / No* for a list's items and for each record field, and saves them as that; a value that doesn't fit is warned about. Also fixes Enter not starting a new line in the list box. A list is one kind throughout |
 | LB-11 | More for custom blocks | P3 | Split from LB-6: blocks without white arrows (value blocks), several named results, a page per block, offering them in the menu of a dropped wire, and a warning when a block inside reads a value from outside it (it gets nothing today) |
 
 ## 6. Run mode and debugging

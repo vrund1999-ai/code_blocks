@@ -2235,6 +2235,15 @@ button.save-status:hover {
   gap: 4px;
   margin: 4px 0 8px;
 }
+.record-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field-list-row .value-kind {
+  width: auto;
+  flex: none;
+}
 .publish-warning {
   color: #a15c00;
 }
