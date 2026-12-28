@@ -508,7 +508,8 @@ Themes included:
 | QE-13 | Connect and move blocks without a mouse | ✅ | 2026-11-15 | [#45](https://github.com/vrund1999-ai/code_blocks/pull/45) |
 | QE-14 | Accessibility checks for built apps | ✅ | 2026-12-28 | [#81](https://github.com/vrund1999-ai/code_blocks/pull/81) |
 | QE-15 | Speed up the server's sign-in limit test | ✅ | 2026-11-15 | [#48](https://github.com/vrund1999-ai/code_blocks/pull/48) |
+| QE-16 | More time for the first page load in e2e tests | ✅ | 2026-12-28 | [#82](https://github.com/vrund1999-ai/code_blocks/pull/82) |
 
 ---
 
-**Totals:** 69 / 89 done · 0 in progress
+**Totals:** 70 / 90 done · 0 in progress

@@ -2,6 +2,12 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export type Where = 'before' | 'after' | 'inside';
 
+/**
+ * How long a page load may take. The dev server used locally sends every module
+ * on its own, which on a busy machine takes longer than other checks allow.
+ */
+const LOAD_TIMEOUT = 15_000;
+
 /** Page object for the Code Blocks editor. */
 export class AppPage {
   constructor(readonly page: Page) {}
@@ -28,12 +34,16 @@ export class AppPage {
 
   async goto() {
     await this.page.goto('/');
-    await expect(this.page.locator('.device').first()).toBeVisible();
+    await this.loaded();
   }
 
   async reload() {
     await this.page.reload();
-    await expect(this.page.locator('.device').first()).toBeVisible();
+    await this.loaded();
+  }
+
+  private async loaded() {
+    await expect(this.page.locator('.device').first()).toBeVisible({ timeout: LOAD_TIMEOUT });
   }
 
   async tab(name: 'Design' | 'Logic' | 'Data') {
