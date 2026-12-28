@@ -2,6 +2,7 @@ import { cloneElement, createContext, isValidElement, useContext, type CSSProper
 import { toBool, toList, toNumber, toText } from '@code-blocks/engine/convert';
 import { cardValue, type CardItem } from './cards';
 import { dateInputValue, dateLimits, dropdownChoices, fitDate, fitNumber, gridColumns, linkHref, numberLimits } from '../model/elements';
+import { findIcon } from '../model/icons';
 import { elementStyle, hasFixedWidth } from '../model/style';
 import { themeStyle } from '../model/theme';
 import { useProjectStore } from '../model/projectStore';
@@ -343,6 +344,29 @@ export function ElementView({
           role="separator"
           style={{ ['--line' as string]: `${thickness}px solid ${toText(p.color) || '#dee2e6'}`, ...box }}
         />
+      );
+      break;
+    }
+    case 'icon': {
+      const size = Math.max(0, toNumber(p.size));
+      const name = toText(p.icon);
+      const drawn = findIcon(name);
+      const alt = toText(p.alt);
+      content = (
+        <div
+          className="el el-icon"
+          {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })}
+          style={{ color: toText(p.color) || undefined, fontSize: size, ...box }}
+        >
+          {drawn ? (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d={drawn.path} />
+            </svg>
+          ) : (
+            // Not one of ours, such as an emoji from a variable: show it as it is.
+            name || (mode === 'design' && <span className="placeholder">(no icon)</span>)
+          )}
+        </div>
       );
       break;
     }

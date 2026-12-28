@@ -745,6 +745,12 @@ textarea.field-input {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   pointer-events: none;
 }
+.el-icon {
+  line-height: 1;
+}
+.el-icon svg {
+  display: block;
+}
 .device {
   background: #fff;
   border-radius: 14px;
