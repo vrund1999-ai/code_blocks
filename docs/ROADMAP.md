@@ -105,7 +105,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | UX-11 | Touch / tablet support for the editor | P3 | |
 | UX-12 | Projects menu: close on click-outside instead of mouse-leave | P3 | Shipped: the menu no longer closes when the mouse leaves it, so it stays open when deleting a project makes it shorter. It closes on a click elsewhere, on Escape, or when a project is opened. `persistence.spec.ts` no longer reopens the menu after deleting, which made *lists, switches between and deletes projects* flaky in CI (seen on #27) |
 | UX-13 | Handle item-linked settings when an element is moved out of a List | P3 | Shipped: the Layers panel marks the element *⚠ not in a List*, and its setting says why it shows nothing, with an *Unlink* button. The link is kept, so moving the element back brings it back to life |
-| UX-14 | Drag rows in the layers panel to move elements | P3 | Follow-up to UX-2; today elements are moved by dragging on the canvas |
+| UX-14 | Drag rows in the layers panel to move elements | P3 | Shipped: drag a row above, below or into another (below the last row of a box, further left puts it after the box); the screen row means the top. New elements can be dragged from the palette onto rows too. Several selected rows move together |
 | UX-15 | Box selection and shared settings for several elements | P3 | Split from UX-5: drag a box on the canvas to select (dragging an element moves it today), and change a setting such as the font or width on every selected element at once |
 | UX-16 | Copy, paste and colours for graph comments and groups | P3 | Split from UX-6: copy, cut, paste and duplicate leave notes and frames behind today; resizing them also needs a pointer |
 

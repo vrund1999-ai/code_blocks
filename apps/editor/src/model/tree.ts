@@ -183,3 +183,47 @@ export function layerMoveTarget(
   if (!outer || !canPlaceInside(root, outer.id, el)) return undefined;
   return { parentId: outer.id, index: outer.children.findIndex((c) => c.id === parent.id) + 1 };
 }
+
+export interface LayerDrop {
+  parentId: string;
+  index: number;
+  /** Where the Layers panel marks it: above, below or into a row, and how far in. */
+  mark: { id: string; where: 'before' | 'after' | 'inside'; depth: number };
+}
+
+/**
+ * Where something dropped on a Layers row goes. `fraction` is how far down the
+ * row the pointer is. A box takes it inside from its middle. Below the last
+ * element of a box, moving the pointer left (`wantedDepth`) puts it after the
+ * box instead.
+ */
+export function layerDropTarget(
+  root: UIElement,
+  overId: string,
+  fraction: number,
+  wantedDepth: number,
+  open: boolean,
+): LayerDrop | null {
+  const over = findElement(root, overId);
+  if (!over) return null;
+  let parent = findParent(root, overId);
+  // The screen's own row is at the top, so below it is the start of the screen.
+  if (!parent) return { parentId: root.id, index: 0, mark: { id: overId, where: 'after', depth: 1 } };
+
+  let depth = ancestorIds(root, overId).length;
+  const indexIn = (p: UIElement, el: UIElement) => p.children.findIndex((c) => c.id === el.id);
+  const box = ELEMENT_DEFS[over.type].canHaveChildren;
+  if (fraction < (box ? 0.25 : 0.5)) {
+    return { parentId: parent.id, index: indexIn(parent, over), mark: { id: overId, where: 'before', depth } };
+  }
+  if (box && fraction <= 0.75) return { parentId: over.id, index: over.children.length, mark: { id: overId, where: 'inside', depth } };
+  if (open && over.children.length) return { parentId: over.id, index: 0, mark: { id: overId, where: 'after', depth: depth + 1 } };
+
+  let el = over;
+  while (depth > 1 && wantedDepth < depth && indexIn(parent!, el) === parent!.children.length - 1) {
+    el = parent!;
+    parent = findParent(root, el.id);
+    depth -= 1;
+  }
+  return { parentId: parent!.id, index: indexIn(parent!, el) + 1, mark: { id: overId, where: 'after', depth } };
+}

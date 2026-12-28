@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useDraggable } from '@dnd-kit/core';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type MouseEvent } from 'react';
 import { create } from 'zustand';
 import { isMenuKey, wantsBrowserMenu } from '../app/contextMenuStore';
 import { ELEMENT_DEFS } from '../model/elements';
 import { selectedElementIds, useProjectStore } from '../model/projectStore';
 import { ancestorIds, hasItemLink, layerMoveTarget, layerRows } from '../model/tree';
+import { LAYER, useDesignDnd, type DragData } from './DesignDnd';
 import { openElementMenu } from './elementMenu';
 
 /** The element whose layer row the pointer is over, outlined on the canvas. */
@@ -12,12 +14,19 @@ export const useLayerHover = create<{ id: string | null }>(() => ({ id: null }))
 const showOnCanvas = (id: string) =>
   document.querySelector(`.design-canvas [data-el-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
 
+/** A row that can be dragged to move its element. DesignDnd finds the row it's dropped on. */
+function DragRow({ id, fixed, ...props }: HTMLAttributes<HTMLDivElement> & { id: string; fixed: boolean }) {
+  const data: DragData = { source: 'element', id };
+  const { setNodeRef, listeners } = useDraggable({ id: LAYER + id, data, disabled: fixed });
+  return <div {...props} {...(fixed ? undefined : listeners)} ref={setNodeRef} />;
+}
+
 /**
  * A tree outline of the open screen. Click a row to select its element, even
  * one deep inside boxes or a List's card; double-click to rename it. Arrow
  * keys move through the rows and open or close them; with Alt, they move the
  * selected element. Ctrl/⌘+click selects several, and Shift+click or
- * Shift+arrows select a run of rows.
+ * Shift+arrows select a run of rows. Dragging a row moves its element.
  */
 export function LayersPanel() {
   const screen = useProjectStore((s) => s.project.screens.find((x) => x.id === s.activeScreenId) ?? s.project.screens[0]);
@@ -29,6 +38,7 @@ export function LayersPanel() {
   const anchor = useRef<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
+  const mark = useDesignDnd().dropTarget?.mark;
   const treeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => useLayerHover.setState({ id: null }), []);
@@ -143,10 +153,14 @@ export function LayersPanel() {
           const open = hasKids && !collapsed.has(el.id);
           const selected = selectedIds.includes(el.id);
           return (
-            <div
+            <DragRow
               key={el.id}
+              id={el.id}
+              fixed={isRoot || editing === el.id}
               data-layer-id={el.id}
-              className={['layer-row', selected && 'selected', inCard && 'in-card'].filter(Boolean).join(' ')}
+              className={['layer-row', selected && 'selected', inCard && 'in-card', mark?.id === el.id && `drop-${mark.where}`]
+                .filter(Boolean)
+                .join(' ')}
               role="treeitem"
               aria-level={depth + 1}
               aria-selected={selected}
@@ -154,7 +168,7 @@ export function LayersPanel() {
               // Other rows are named by the text they show, so speech input can use it.
               aria-label={isRoot ? `${screen.name} (screen)` : undefined}
               tabIndex={el.id === selectedId || (!selectedId && isRoot) ? 0 : -1}
-              style={{ paddingLeft: 4 + depth * 14 }}
+              style={{ paddingLeft: 4 + depth * 14, '--drop-indent': `${4 + (mark?.depth ?? 0) * 14}px` } as CSSProperties}
               onClick={(e) => onRowClick(el.id, e)}
               onMouseDown={(e) => e.shiftKey && e.preventDefault()}
               onDoubleClick={() => !isRoot && setEditing(el.id)}
@@ -164,7 +178,7 @@ export function LayersPanel() {
                 openMenu(el.id, { x: e.clientX, y: e.clientY }, isRoot);
               }}
               onPointerEnter={() => useLayerHover.setState({ id: el.id })}
-              title={isRoot ? 'The screen itself' : `${def.label}${inCard ? ', in each card' : ''}. Double-click to rename; Alt+arrow keys move it.`}
+              title={isRoot ? 'The screen itself' : `${def.label}${inCard ? ', in each card' : ''}. Drag to move it; double-click to rename; Alt+arrow keys move it too.`}
             >
               <span
                 className="layer-toggle"
@@ -211,7 +225,7 @@ export function LayersPanel() {
                   ⚠ not in a List
                 </span>
               )}
-            </div>
+            </DragRow>
           );
         })}
       </div>

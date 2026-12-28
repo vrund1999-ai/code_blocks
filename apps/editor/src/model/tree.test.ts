@@ -1,7 +1,8 @@
+import type { UIElement } from './types';
 import { describe, expect, it } from 'vitest';
 import { getNodeDef, outputPins } from '@code-blocks/engine/registry';
 import { makeElement, makeProject } from './factory';
-import { ancestorIds, canPlaceInside, enclosingList, layerMoveTarget, layerRows, makeNameLookup } from './tree';
+import { ancestorIds, canPlaceInside, enclosingList, layerDropTarget, layerMoveTarget, layerRows, makeNameLookup } from './tree';
 
 function cardsProject() {
   const project = makeProject('Cards');
@@ -128,5 +129,37 @@ describe('moving an element with Alt+arrow keys in Layers', () => {
   it('does nothing for the screen itself', () => {
     const { root } = screen();
     expect(layerMoveTarget(root, root.id, 'ArrowDown')).toBeUndefined();
+  });
+});
+
+describe('dropping on a Layers row', () => {
+  const el = (id: string, type: UIElement['type'], children: UIElement[] = []): UIElement => ({ id, type, name: id, props: {}, children });
+  // root: a, box[ b, inner[ c ] ]
+  const root = el('root', 'container', [el('a', 'text'), el('box', 'container', [el('b', 'text'), el('inner', 'container', [el('c', 'text')])])]);
+  const at = (id: string, fraction: number, depth = 9, open = true) => {
+    const t = layerDropTarget(root, id, fraction, depth, open);
+    return t && [t.parentId, t.index, t.mark.where, t.mark.depth];
+  };
+
+  it('goes before or after a row, and into the middle of a box', () => {
+    expect(at('a', 0.4)).toEqual(['root', 0, 'before', 1]);
+    expect(at('a', 0.6)).toEqual(['root', 1, 'after', 1]);
+    expect(at('box', 0.1)).toEqual(['root', 1, 'before', 1]);
+    expect(at('box', 0.5)).toEqual(['box', 2, 'inside', 1]);
+    expect(at('root', 0.9)).toEqual(['root', 0, 'after', 1]);
+    expect(layerDropTarget(root, 'gone', 0.5, 0, true)).toBeNull();
+  });
+
+  it('goes first inside an open box from below its row, and after a closed one', () => {
+    expect(at('box', 0.9)).toEqual(['box', 0, 'after', 2]);
+    expect(at('box', 0.9, 9, false)).toEqual(['root', 2, 'after', 1]);
+  });
+
+  it('leaves the boxes it ends when the pointer is further left', () => {
+    expect(at('c', 0.9, 3)).toEqual(['inner', 1, 'after', 3]);
+    expect(at('c', 0.9, 2)).toEqual(['box', 2, 'after', 2]);
+    expect(at('c', 0.9, 0)).toEqual(['root', 2, 'after', 1]);
+    // Not the last one in its box, so it stays there.
+    expect(at('b', 0.9, 0)).toEqual(['box', 1, 'after', 2]);
   });
 });

@@ -10,10 +10,10 @@ import {
   type DragMoveEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ELEMENT_DEFS } from '../model/elements';
 import { selectedElementIds, useProjectStore } from '../model/projectStore';
-import { canPlaceInside, findElement, findInProject, findParent, topElements } from '../model/tree';
+import { canPlaceInside, findElement, findInProject, findParent, layerDropTarget, topElements, type LayerDrop } from '../model/tree';
 import type { ElementType, UIElement } from '../model/types';
 import { gridIndex } from './gridIndex';
 
@@ -22,7 +22,12 @@ export type DragData = { source: 'palette'; elementType: ElementType } | { sourc
 interface DropTarget {
   parentId: string;
   index: number;
+  /** Set when the pointer is over the Layers panel. */
+  mark?: LayerDrop['mark'];
 }
+
+/** What a Layers row is called when dragged, apart from its element on the canvas. */
+export const LAYER = 'layer:';
 
 interface DesignDndValue {
   dropTarget: DropTarget | null;
@@ -32,6 +37,26 @@ interface DesignDndValue {
 
 const Ctx = createContext<DesignDndValue>({ dropTarget: null, draggingIds: [] });
 export const useDesignDnd = () => useContext(Ctx);
+
+/**
+ * The Layers row under the pointer. It's looked up here because dnd-kit reports
+ * what the pointer is over one move late, too late for rows this thin.
+ */
+function layerRowAt(x: number, y: number): HTMLElement | null {
+  const hit = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y < r.bottom;
+  };
+  const tree = document.querySelector('.layers');
+  // Rows scrolled out of the panel aren't there to drop on.
+  return tree && hit(tree) ? (Array.from(tree.querySelectorAll<HTMLElement>('[data-layer-id]')).find(hit) ?? null) : null;
+}
+
+function layerTarget(root: UIElement, row: HTMLElement, x: number, y: number): DropTarget | null {
+  const r = row.getBoundingClientRect();
+  const depth = Math.floor((x - r.left - 4) / 14);
+  return layerDropTarget(root, row.dataset.layerId!, (y - r.top) / r.height, depth, row.getAttribute('aria-expanded') === 'true');
+}
 
 /** Prefer the innermost element under the pointer. */
 const deepestUnderPointer: CollisionDetection = (args) => {
@@ -59,7 +84,7 @@ function isGrid(el: UIElement | null): boolean {
 const rectOf = (id: string) => document.querySelector(`[data-el-id="${id}"]`)?.getBoundingClientRect() ?? null;
 
 function computeTarget(
-  overId: string,
+  under: string | HTMLElement,
   x: number,
   y: number,
   draggingIds: string[],
@@ -68,6 +93,19 @@ function computeTarget(
   const { project, activeScreenId } = useProjectStore.getState();
   const screen = project.screens.find((s) => s.id === activeScreenId);
   if (!screen) return null;
+  /** Never drop an element inside itself, and keep List cards to what they can repeat. */
+  const allowed = (target: DropTarget | null) => {
+    if (!target) return null;
+    for (const id of draggingIds) {
+      const dragged = findElement(screen.root, id);
+      if (dragged && findElement(dragged, target.parentId)) return null;
+      if (dragged && !canPlaceInside(screen.root, target.parentId, dragged)) return null;
+    }
+    return draggingType && !canPlaceInside(screen.root, target.parentId, draggingType) ? null : target;
+  };
+  if (typeof under !== 'string') return allowed(layerTarget(screen.root, under, x, y));
+  const overId = under;
+
   const over = findElement(screen.root, overId);
   const rect = rectOf(overId);
   if (!over || !rect) return null;
@@ -110,14 +148,7 @@ function computeTarget(
     target = beforeAfter();
   }
 
-  // Never drop an element inside itself, and keep List cards to what they can repeat.
-  for (const id of target ? draggingIds : []) {
-    const dragged = findElement(screen.root, id);
-    if (dragged && findElement(dragged, target!.parentId)) return null;
-    if (dragged && !canPlaceInside(screen.root, target!.parentId, dragged)) return null;
-  }
-  if (target && draggingType && !canPlaceInside(screen.root, target.parentId, draggingType)) return null;
-  return target;
+  return allowed(target);
 }
 
 export function DesignDnd({ children }: { children: ReactNode }) {
@@ -131,6 +162,15 @@ export function DesignDnd({ children }: { children: ReactNode }) {
     setDropTargetState(t);
   };
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  // Where the pointer really is. dnd-kit's own distance includes how far the
+  // sidebar has scrolled, which would put it on the wrong Layers row.
+  const at = useRef({ x: 0, y: 0 });
+  useEffect(() => {
+    const move = (e: PointerEvent) => void (at.current = { x: e.clientX, y: e.clientY });
+    window.addEventListener('pointermove', move, true);
+    return () => window.removeEventListener('pointermove', move, true);
+  }, []);
 
   // Dragging one of several selected elements takes them all.
   const dragged = (id: string): string[] => {
@@ -148,13 +188,14 @@ export function DesignDnd({ children }: { children: ReactNode }) {
 
   const onDragStart = (e: DragStartEvent) => setActive(e.active.data.current as DragData);
   const onDragMove = (e: DragMoveEvent) => {
-    if (!e.over) return setDropTarget(null);
-    const { x, y } = pointer(e);
-    setDropTarget(computeTarget(String(e.over.id), x, y, draggingIds, active?.source === 'palette' ? active.elementType : null));
+    const row = layerRowAt(at.current.x, at.current.y);
+    if (!row && !e.over) return setDropTarget(null);
+    const { x, y } = row ? at.current : pointer(e);
+    setDropTarget(computeTarget(row ?? String(e.over!.id), x, y, draggingIds, active?.source === 'palette' ? active.elementType : null));
   };
   const onDragEnd = (e: DragEndEvent) => {
     const data = e.active.data.current as DragData | undefined;
-    const target = e.over ? lastTarget.current : null;
+    const target = e.over || lastTarget.current?.mark ? lastTarget.current : null;
     setActive(null);
     setDropTarget(null);
     if (!data || !target) return;
@@ -164,6 +205,8 @@ export function DesignDnd({ children }: { children: ReactNode }) {
       const ids = dragged(data.id);
       if (ids.length > 1) store.moveElements(ids, target.parentId, target.index);
       else store.moveElement(data.id, target.parentId, target.index);
+      // Selecting it opens the boxes around it, so it shows where it went.
+      if (ids.length === 1 && target.mark) store.select({ kind: 'element', id: data.id });
     }
   };
 
@@ -190,6 +233,9 @@ export function DesignDnd({ children }: { children: ReactNode }) {
     <Ctx.Provider value={{ dropTarget, draggingIds }}>
       <DndContext
         sensors={sensors}
+        // Layers is near the bottom of the sidebar, where the usual scrolling
+        // zone would move its rows away while something is aimed at them.
+        autoScroll={dropTarget?.mark ? { threshold: { x: 0, y: 0.05 } } : undefined}
         collisionDetection={deepestUnderPointer}
         onDragStart={onDragStart}
         onDragMove={onDragMove}
