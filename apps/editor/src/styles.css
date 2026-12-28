@@ -720,6 +720,47 @@ textarea.field-input {
   gap: 4px;
   padding: 8px 12px;
 }
+.app-checks {
+  position: relative;
+  margin-left: auto;
+}
+.app-checks-button {
+  border-color: #e8a33d;
+  color: #8a4b00;
+  background: #fff7e8;
+}
+.app-checks-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 15;
+  width: 300px;
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+}
+.app-checks-list button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.app-checks-list button:hover,
+.app-checks-list button:focus-visible {
+  background: #f1f3f5;
+}
 .running-note {
   margin-left: 12px;
   color: var(--run);

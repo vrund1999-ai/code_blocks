@@ -146,6 +146,8 @@ export function ElementView({
         <input
           className="el el-input"
           style={box}
+          // Without one, the hint text is what it's called.
+          aria-label={toText(p.ariaLabel) || undefined}
           placeholder={toText(p.placeholder)}
           value={toText(p.value)}
           readOnly={!run}
@@ -203,7 +205,7 @@ export function ElementView({
         <select
           className="el el-dropdown"
           style={box}
-          aria-label={el.name}
+          aria-label={toText(p.ariaLabel) || el.name}
           value={value}
           disabled={!run}
           tabIndex={run ? 0 : -1}
@@ -240,7 +242,7 @@ export function ElementView({
           className="el el-input el-number"
           style={box}
           type="number"
-          aria-label={el.name}
+          aria-label={toText(p.ariaLabel) || el.name}
           placeholder={toText(p.placeholder)}
           value={p.value === '' || p.value === null || p.value === undefined ? '' : toText(p.value)}
           min={limits.min}
@@ -269,7 +271,7 @@ export function ElementView({
         <div className="el el-slider" style={box}>
           <input
             type="range"
-            aria-label={el.name}
+            aria-label={toText(p.ariaLabel) || el.name}
             min={limits.min}
             max={limits.max}
             step={limits.step}
@@ -299,7 +301,7 @@ export function ElementView({
           className="el el-input el-date"
           style={box}
           type={limits.withTime ? 'datetime-local' : 'date'}
-          aria-label={el.name}
+          aria-label={toText(p.ariaLabel) || el.name}
           value={dateInputValue(value)}
           min={limits.min ? dateInputValue(limits.min) : undefined}
           max={limits.max ? dateInputValue(limits.max) : undefined}

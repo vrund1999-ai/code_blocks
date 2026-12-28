@@ -231,7 +231,7 @@ export const ELEMENT_DEFS: Record<ElementType, ElementDef> = {
     defaults: { src: '', alt: 'Image', width: 200, visible: true },
     fields: [
       { key: 'src', label: 'Image address (URL)', type: 'text', bindable: 'text' },
-      { key: 'alt', label: 'Description', type: 'text' },
+      { key: 'alt', label: 'Description', type: 'text', help: 'Say what the picture shows, for people who can’t see it.' },
       visibleField,
     ],
   },
@@ -436,6 +436,14 @@ export const ELEMENT_DEFS: Record<ElementType, ElementDef> = {
     ],
   },
 };
+
+/** For fields with no words of their own: what a screen reader calls them. */
+const spokenLabel: PropField = { key: 'ariaLabel', label: 'Spoken label', type: 'text', help: 'What screen readers call it, such as “Your email”.' };
+for (const type of ['input', 'number', 'dropdown', 'slider', 'date'] as const) {
+  const def = ELEMENT_DEFS[type];
+  def.defaults = { ...def.defaults, ariaLabel: '' };
+  def.fields.splice(def.fields.indexOf(visibleField), 0, spokenLabel);
+}
 
 // Every element gets the style settings, before "Visible".
 for (const def of Object.values(ELEMENT_DEFS)) {
