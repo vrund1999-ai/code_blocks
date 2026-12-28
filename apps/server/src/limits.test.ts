@@ -104,6 +104,29 @@ describe('limits on a hosted server', () => {
     expect((await app.request('/api/hooks/p2/hello')).status).toBe(404);
   });
 
+  it('limit requests sent for visitors, for each of them and for the project', async () => {
+    const app = createApp({ limits: limits({ visitorFetch: { count: 3, seconds: 60 }, visitorFetchEach: { count: 2, seconds: 60 } }), trustProxy: true });
+    const ada = await signedIn(app);
+    const project = {
+      version: 2,
+      id: 'p1',
+      name: 'Weather',
+      screens: [{ id: 's1', name: 'Home', root: { id: 'r1', type: 'container', name: 'Screen', props: {}, children: [] } }],
+      variables: [],
+      tables: [],
+      // A closed port: the request is counted, then fails to connect.
+      graph: { nodes: [{ id: 'f', type: 'action.fetch', position: { x: 0, y: 0 }, config: { via: 'server', url: 'http://example.invalid/' } }], edges: [] },
+    };
+    const res = await ada('/api/projects/p1/publication', { ...json({ project, fingerprint: 'a' }), method: 'PUT' });
+    const { slug } = (await res.json()) as { slug: string };
+    const ask = async (from: string) => {
+      const body = json({ nodeId: 'f', method: 'GET', url: 'http://example.invalid/' });
+      return (await app.request(`/api/published/${slug}/fetch`, { ...body, headers: { ...body.headers, 'X-Forwarded-For': from } })).status;
+    };
+    expect([await ask('1.1.1.1'), await ask('1.1.1.1'), await ask('1.1.1.1')]).toEqual([502, 502, 429]);
+    expect([await ask('2.2.2.2'), await ask('3.3.3.3')]).toEqual([502, 429]);
+  });
+
   it('limit rows added by visitors of a published app, per project', async () => {
     const app = createApp({ limits: limits({ visitorRows: { count: 2, seconds: 60 } }) });
     const ada = await signedIn(app);

@@ -6,7 +6,7 @@
 
 import { HTTP_METHODS } from '@code-blocks/engine/nodes/web';
 import type { HttpRequest } from '@code-blocks/engine/types';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { RequestProblem, sendRequest } from './http';
 
@@ -44,6 +44,24 @@ export function parseFetchRequest(v: unknown): HttpRequest | string {
   return { method, url: url.href, headers, body: v.body as string | undefined };
 }
 
+/** Sends the request and answers with what came back, or why it couldn't. */
+export async function answerFetch(
+  c: Context,
+  req: HttpRequest,
+  { redirects, refuse }: { redirects?: 'manual'; refuse?: (status: number) => string | null } = {},
+) {
+  try {
+    const answer = await sendRequest(req, undefined, { redirects });
+    const why = refuse?.(answer.status);
+    return why ? c.json(problem(why), 502) : c.json(answer);
+  } catch (err) {
+    const where = new URL(req.url).host;
+    const message =
+      err instanceof RequestProblem ? err.message : `The server couldn’t reach ${where}. Check the web address and your internet connection.`;
+    return c.json(problem(message), 502);
+  }
+}
+
 export function fetchRoutes() {
   const app = new Hono();
   app.post(
@@ -58,16 +76,7 @@ export function fetchRoutes() {
       }
       const req = parseFetchRequest(body);
       if (typeof req === 'string') return c.json(problem(req), 400);
-      try {
-        return c.json(await sendRequest(req));
-      } catch (err) {
-        const where = new URL(req.url).host;
-        const message =
-          err instanceof RequestProblem
-            ? err.message
-            : `The server couldn’t reach ${where}. Check the web address and your internet connection.`;
-        return c.json(problem(message), 502);
-      }
+      return answerFetch(c, req);
     },
   );
   return app;

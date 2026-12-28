@@ -166,3 +166,50 @@ test.describe('screens in a published app', () => {
     await context.close();
   });
 });
+
+test.describe('requests from the server', () => {
+  test.use({ signedIn: true });
+
+  test('visitors can use a “Send from: the server” block, to the sites the app names', async ({ appNoBoot: app, seed, page, browser }) => {
+    const b = build('Status');
+    // One button for an address that's typed in, one for an address typed by the visitor.
+    const box = b.element('input', 'Address');
+    const out = b.element('text', 'Out', { text: '' });
+    const typed = b.element('button', 'Check', { label: 'Check' });
+    const free = b.element('button', 'Go', { label: 'Go' });
+    const url = b.node('data.getInputValue', { element: box.id });
+    for (const [button, config, wired] of [
+      [typed, { via: 'server', url: 'http://127.0.0.1:8787/api/health', field: 'ok' }, false],
+      [free, { via: 'server', field: 'ok' }, true],
+    ] as const) {
+      const click = b.node('event.click', { element: button.id });
+      const fetch = b.node('action.fetch', config);
+      const set = b.node('action.setText', { element: out.id });
+      b.exec(click, 'next', fetch);
+      b.exec(fetch, 'next', set);
+      b.data(fetch, 'result', set, 'text');
+      if (wired) b.data(url, 'value', fetch, 'url');
+    }
+    await seed(b.project);
+    await app.goto();
+
+    const menu = page.getByRole('dialog', { name: 'Publish' });
+    await page.locator('button[aria-expanded]', { hasText: '🔗 Publish' }).click();
+    await expect(menu).not.toContainText('doesn’t name the site');
+    await menu.getByRole('button', { name: '🔗 Publish' }).click();
+    const link = (await menu.locator('.publish-link code').textContent())!;
+
+    const context = await browser.newContext();
+    const visitor = await context.newPage();
+    await visitor.goto(link);
+    const view = visitor.locator('.published-app');
+    await view.getByRole('button', { name: 'Check' }).click();
+    await expect(view.locator('.el-text')).toHaveText('true');
+
+    // Somewhere the app doesn't name is refused.
+    await view.getByRole('textbox').fill('https://example.com/');
+    await view.getByRole('button', { name: 'Go' }).click();
+    await expect(view.locator('.toast')).toContainText(['This app doesn’t name example.com, so visitors can’t send requests there.']);
+    await context.close();
+  });
+});

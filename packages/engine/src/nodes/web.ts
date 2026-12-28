@@ -165,7 +165,7 @@ export const webNodes: NodeDef[] = [
       const fromServer = viaServer(ctx.config);
       let res;
       try {
-        res = await ctx.host.httpRequest({ method, url, headers, body, ...(fromServer ? { viaServer: true } : {}) });
+        res = await ctx.host.httpRequest({ method, url, headers, body, ...(fromServer ? { viaServer: true, nodeId: ctx.node.id } : {}) });
       } catch (err) {
         if (err instanceof HostError) return fail(err.message, '', 0);
         const hint = fromServer

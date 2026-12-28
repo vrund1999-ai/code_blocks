@@ -5,4 +5,6 @@
 declare class URL {
   constructor(url: string, base?: string);
   readonly host: string;
+  readonly href: string;
+  readonly origin: string;
 }

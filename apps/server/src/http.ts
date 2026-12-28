@@ -133,7 +133,11 @@ async function readText(res: Response, where: string): Promise<string> {
  * when it takes too long or the answer is too big, and with fetch's own
  * error when the address can't be reached. `signal` stops it early.
  */
-export async function sendRequest({ method, url, headers, body }: HttpRequest, signal?: AbortSignal): Promise<HttpResponse> {
+export async function sendRequest(
+  { method, url, headers, body }: HttpRequest,
+  signal?: AbortSignal,
+  { redirects = 'follow' }: { redirects?: 'follow' | 'manual' } = {},
+): Promise<HttpResponse> {
   const where = (() => {
     try {
       return new URL(url).host;
@@ -147,6 +151,7 @@ export async function sendRequest({ method, url, headers, body }: HttpRequest, s
       method,
       headers,
       body,
+      redirect: redirects,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       // Node's fetch takes undici's dispatcher; the DOM types don't know it.
       dispatcher,

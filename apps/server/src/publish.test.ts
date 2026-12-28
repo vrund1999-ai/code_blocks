@@ -1,7 +1,10 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { NOT_YOURS, SIGN_IN_NEEDED } from './authRoutes';
-import { NO_ADDING, NO_SUCH_TABLE, NOT_PUBLISHED, ROWS_HIDDEN } from './publishRoutes';
+import { NO_ADDING, NO_SUCH_TABLE, NOT_PUBLISHED, REDIRECTED, ROWS_HIDDEN } from './publishRoutes';
+import { allowPrivateAddresses } from './http';
 import { signedIn } from './testAuth';
 
 const project = (id: string, name = 'Guest list', visitors?: string) => ({
@@ -162,5 +165,42 @@ describe('published apps', () => {
     const { slug } = (await (await ada('/api/projects/p1/publication', send('PUT', { project: project('p1'), fingerprint: 'a' }))).json()) as Info;
     await ada('/api/projects/p1', { method: 'DELETE' });
     expect((await app.request(`/api/published/${slug}`)).status).toBe(404);
+  });
+});
+
+describe('requests sent for visitors', () => {
+  it('go where the published blocks say, and don’t follow redirects', async () => {
+    const api = createServer((req, res) => {
+      if (req.url === '/moved') res.writeHead(302, { location: '/today' }).end();
+      else res.end('sunny');
+    });
+    await new Promise<void>((done) => api.listen(0, '127.0.0.1', done));
+    allowPrivateAddresses(true);
+    try {
+      const base = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+      const fetchBlock = (id: string, url: string) => ({ id, type: 'action.fetch', position: { x: 0, y: 0 }, config: { via: 'server', url } });
+      const app = createApp();
+      const ada = await signedIn(app);
+      const published = { ...project('p1'), graph: { nodes: [fetchBlock('f', `${base}/today`), fetchBlock('m', `${base}/moved`)], edges: [] } };
+      const res = await ada('/api/projects/p1/publication', send('PUT', { project: published, fingerprint: 'a' }));
+      const { slug } = (await res.json()) as Info;
+      // A visitor, not signed in.
+      const ask = (nodeId: string, url: string) =>
+        app.request(`/api/published/${slug}/fetch`, send('POST', { nodeId, method: 'GET', url }));
+
+      const ok = await ask('f', `${base}/today`);
+      expect(ok.status).toBe(200);
+      expect(await ok.json()).toMatchObject({ status: 200, text: 'sunny' });
+      const other = await ask('f', `${base}/admin`);
+      expect(other.status).toBe(403);
+      expect(await errorOf(other)).toContain('isn’t the web address');
+      const moved = await ask('m', `${base}/moved`);
+      expect(moved.status).toBe(502);
+      expect(await errorOf(moved)).toBe(REDIRECTED);
+      expect((await app.request('/api/published/nothing/fetch', send('POST', {}))).status).toBe(404);
+    } finally {
+      allowPrivateAddresses(false);
+      api.close();
+    }
   });
 });

@@ -39,6 +39,8 @@ export interface HttpRequest {
    * already run on the server ignore it.
    */
   viaServer?: boolean;
+  /** The block sending it, given with `viaServer`: published apps say which one asks. */
+  nodeId?: string;
 }
 
 /** The server's answer. `text` is the raw body; the engine turns JSON into values. */

@@ -153,7 +153,15 @@ export function createApp(opts: AppOptions = {}) {
   app.route('/projects', workflowRoutes(workflows));
   app.route('/projects', secretRoutes(secrets));
   app.route('/hooks', hookRoutes(workflows));
-  app.route('/published', publishedRoutes(publications, rows, limits && new RateLimiter(limits.visitorRows)));
+  app.route(
+    '/published',
+    publishedRoutes(
+      publications,
+      rows,
+      limits && new RateLimiter(limits.visitorRows),
+      limits && { project: new RateLimiter(limits.visitorFetch), visitor: new RateLimiter(limits.visitorFetchEach), addressOf },
+    ),
+  );
   app.route('/fetch', fetchRoutes());
   app.route('/generate', generateRoutes(opts.generate, opts.generateChanges, generateUsage));
 
