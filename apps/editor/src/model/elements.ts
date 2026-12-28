@@ -1,5 +1,6 @@
 import { isRecord, toList, toNumber, toText } from '@code-blocks/engine/convert';
 import { now, parseDate, writeDate } from '@code-blocks/engine/nodes/dates';
+import { ICONS } from './icons';
 import type { ElementType, PropValue, ValueType } from './types';
 
 /** The most columns a grid, or cards per row in a List, can have. */
@@ -343,6 +344,29 @@ export const ELEMENT_DEFS: Record<ElementType, ElementDef> = {
     defaults: { size: 24, visible: true },
     fields: [{ key: 'size', label: 'Size', type: 'number', help: 'How much space, across and down.' }, visibleField],
   },
+  icon: {
+    type: 'icon',
+    label: 'Icon',
+    icon: '✦',
+    description: 'A small picture, such as a star, a tick or a bell.',
+    canHaveChildren: false,
+    // No colour: the theme's text colour.
+    defaults: { icon: 'star', size: 32, color: '', alt: '', visible: true },
+    fields: [
+      {
+        key: 'icon',
+        label: 'Picture',
+        type: 'select',
+        bindable: 'text',
+        options: Object.entries(ICONS).map(([value, i]) => ({ value, label: i.label })),
+        help: 'A linked variable can name one, such as “check”, or hold an emoji.',
+      },
+      { key: 'size', label: 'Size', type: 'number' },
+      { key: 'color', label: 'Color', type: 'color', emptyColor: 'theme-text' },
+      { key: 'alt', label: 'Description', type: 'text', help: 'Read out by screen readers. Leave empty for decoration.' },
+      visibleField,
+    ],
+  },
   date: {
     type: 'date',
     label: 'Date Picker',
@@ -431,6 +455,7 @@ export const ELEMENT_ORDER: ElementType[] = [
   'slider',
   'date',
   'image',
+  'icon',
   'link',
   'divider',
   'spacer',

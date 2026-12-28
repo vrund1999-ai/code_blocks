@@ -26,6 +26,7 @@ export const ELEMENT_GUIDE: Record<string, { about: string; settings: Record<str
   link: { about: 'opens a web page', settings: { text: 'its words', url: 'web address' } },
   divider: { about: 'a line', settings: { color: '#rrggbb', thickness: 'number' } },
   spacer: { about: 'empty space', settings: { size: 'number' } },
+  icon: { about: 'a small picture', settings: { icon: 'star | heart | check | cross | plus | minus | info | warning | question | home | user | mail | phone | calendar | clock | search | trash | pencil | bell | cart | pin | arrow-left | arrow-right | arrow-up | arrow-down (can be @variable)', size: 'number', color: '#rrggbb', alt: 'description' } },
   list: {
     about: 'shows every item of a list variable; elements inside it make the card for each item',
     settings: { items: '@list variable (required)', emptyText: 'shown when empty', showDelete: 'true | false', cardDirection: 'column | row', columns: '1-6', phoneColumns: '1-6: fewer on phones' },

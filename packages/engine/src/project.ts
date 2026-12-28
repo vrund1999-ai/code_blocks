@@ -90,6 +90,7 @@ export const ELEMENT_TYPES = [
   'link',
   'divider',
   'spacer',
+  'icon',
   'list',
 ] as const;
 export const VARIABLE_TYPES = ['text', 'number', 'boolean', 'list', 'record'] as const;

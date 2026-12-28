@@ -19,6 +19,7 @@ export type ElementType =
   | 'link'
   | 'divider'
   | 'spacer'
+  | 'icon'
   | 'list';
 
 export interface GraphNode {
