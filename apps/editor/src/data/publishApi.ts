@@ -2,6 +2,7 @@
 // asks the server for (apps/server/src/publishRoutes.ts).
 
 import type { CellValue } from '@code-blocks/engine/tables';
+import type { HttpRequest, HttpResponse } from '@code-blocks/engine/types';
 import type { Project } from '../model/types';
 import { call } from './api';
 import type { Row, RowPage } from './rowsApi';
@@ -59,3 +60,11 @@ export const listPublishedRows = (slug: string, tableId: string, offset: number,
 /** Adds a visitor's row, for tables whose owner allows it. */
 export const addPublishedRow = (slug: string, tableId: string, values: Record<string, CellValue>) =>
   call<Row>(publishedRowsUrl(slug, tableId), { method: 'POST', body: JSON.stringify({ values }) }, PUBLISHED_OFFLINE);
+
+/** Has the server send a request one of the app's blocks makes from the server. */
+export const fetchForVisitor = (slug: string, { nodeId, method, url, headers, body }: HttpRequest) =>
+  call<HttpResponse>(
+    `/api/published/${encodeURIComponent(slug)}/fetch`,
+    { method: 'POST', body: JSON.stringify({ nodeId, method, url, headers, body }) },
+    PUBLISHED_OFFLINE,
+  );

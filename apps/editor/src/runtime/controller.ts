@@ -6,7 +6,7 @@ import { keyMatches, keyName } from '@code-blocks/engine/nodes/events';
 import type { StoredRow } from '@code-blocks/engine/tables';
 import { HostError, type GraphError, type HostApi, type TablesApi } from '@code-blocks/engine/types';
 import { addRow, ApiError, deleteRow, listRows, updateRow } from '../data/rowsApi';
-import { addPublishedRow, listPublishedRows } from '../data/publishApi';
+import { addPublishedRow, fetchForVisitor, listPublishedRows } from '../data/publishApi';
 import { fetchViaServer, sendForm } from '../data/serverApi';
 import { appStoragePrefix } from '../model/persistence';
 import { useProjectStore } from '../model/projectStore';
@@ -51,7 +51,6 @@ export function browserMoved(state: unknown) {
 export const isPublished = () => publishedSlug !== null;
 
 export const READ_ONLY_TABLES = 'Visitors can’t change or delete rows. Only the app’s owner can.';
-export const NO_SERVER_REQUESTS = 'Published apps can’t send requests from the server yet. Its owner can set “Send from” to “The app”.';
 
 const project = () => useProjectStore.getState().project;
 const STOPPED = 'The app was stopped.';
@@ -272,10 +271,10 @@ function makeHost(gen: number): HostApi {
         }, ms);
         cancelWaits.add(cancel);
       }),
-    httpRequest: async ({ method, url, headers, body, viaServer }) => {
+    httpRequest: async ({ method, url, headers, body, viaServer, nodeId }) => {
       if (viaServer) {
-        if (publishedSlug) throw new HostError(NO_SERVER_REQUESTS);
         try {
+          if (publishedSlug) return await fetchForVisitor(publishedSlug, { nodeId, method, url, headers, body });
           return await fetchViaServer({ method, url, headers, body });
         } catch (err) {
           throw new HostError((err as Error).message);

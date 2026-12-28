@@ -28,6 +28,10 @@ export interface Limits {
   workflow: Limit;
   /** Rows added by visitors of a published app, per project. */
   visitorRows: Limit;
+  /** Requests sent through the server for visitors of a published app, per project. */
+  visitorFetch: Limit;
+  /** Each visitor's share of those, per project and address. */
+  visitorFetchEach: Limit;
 }
 
 export const DEFAULT_LIMITS: Limits = {
@@ -38,6 +42,8 @@ export const DEFAULT_LIMITS: Limits = {
   run: { count: 60, seconds: 60 },
   workflow: { count: 120, seconds: 60 },
   visitorRows: { count: 30, seconds: 60 },
+  visitorFetch: { count: 60, seconds: 60 },
+  visitorFetchEach: { count: 20, seconds: 60 },
 };
 
 /** Counts up to `limit.count` per key in each window of `limit.seconds`. */

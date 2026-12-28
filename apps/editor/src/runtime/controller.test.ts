@@ -3,7 +3,7 @@ import { makeElement, makeProject, makeScreen } from '../model/factory';
 import { useProjectStore } from '../model/projectStore';
 import type { GraphEdge, GraphNode, Project } from '../model/types';
 import { ApiError } from '../data/api';
-import { addPublishedRow, listPublishedRows } from '../data/publishApi';
+import { addPublishedRow, fetchForVisitor, listPublishedRows } from '../data/publishApi';
 import { addRow, deleteRow, listRows, updateRow } from '../data/rowsApi';
 import { fetchViaServer, sendForm } from '../data/serverApi';
 import {
@@ -31,6 +31,7 @@ vi.mock('../data/publishApi', async (original) => ({
   ...(await original<typeof import('../data/publishApi')>()),
   listPublishedRows: vi.fn(),
   addPublishedRow: vi.fn(),
+  fetchForVisitor: vi.fn(),
 }));
 vi.mock('../data/serverApi', async (original) => ({
   ...(await original<typeof import('../data/serverApi')>()),
@@ -515,7 +516,7 @@ describe('the server', () => {
     );
   });
 
-  it('fetches through the server when asked, but not in a published app', async () => {
+  it('fetches through the server when asked, through the app’s link when published', async () => {
     const a = app();
     const btn = a.el('button', 'Go');
     const out = a.variable('out', 'text', '');
@@ -531,9 +532,11 @@ describe('the server', () => {
 
     stopApp();
     runAsPublished('my-app');
+    vi.mocked(fetchForVisitor).mockResolvedValue({ status: 200, statusText: 'OK', text: 'for visitors' });
     a.start();
     fireClick(btn.id);
-    await vi.waitFor(() => expect(toasts()).toContain('Failed'));
+    await vi.waitFor(() => expect(rt().vars[out]).toBe('for visitors'));
+    expect(fetchForVisitor).toHaveBeenCalledWith('my-app', expect.objectContaining({ nodeId: fetchBlock, url: 'https://example.com' }));
     expect(fetchViaServer).toHaveBeenCalledTimes(1);
   });
 });

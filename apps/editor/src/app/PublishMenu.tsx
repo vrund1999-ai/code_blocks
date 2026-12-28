@@ -1,6 +1,7 @@
 // The 🔗 Publish menu: put the app on a link anyone can open, see whether
 // the published copy is up to date, and take it down again.
 
+import { hasUnnamedSite } from '@code-blocks/engine/publishedFetch';
 import { useEffect, useRef, useState } from 'react';
 import { openAccountMenu } from '../data/authStore';
 import { appFingerprint, publishedUrl } from '../data/publishApi';
@@ -77,6 +78,7 @@ export function PublishMenu() {
   const published = mine && status === 'published' && info;
   const outdated = useOutdated(published ? info.fingerprint : null);
   const url = published ? publishedUrl(info.slug) : '';
+  const unnamedSite = useProjectStore((s) => open && hasUnnamedSite(s.project));
 
   let body;
   if (!mine || status === 'checking') {
@@ -129,6 +131,12 @@ export function PublishMenu() {
             </a>
           </div>
         )}
+        {unnamedSite && (
+          <p className="hint publish-warning">
+            ⚠ A “Fetch from API” block builds its web address from values, and your app doesn’t name the site. Visitors’ requests will be
+            refused until a block or variable holds the start of the address, such as https://api.example.com/.
+          </p>
+        )}
         <div className="server-actions">
           <button className="btn run" onClick={() => void publish()} disabled={busy}>
             {busy ? 'Publishing…' : published ? (outdated ? '🔗 Publish changes' : '🔗 Publish again') : '🔗 Publish'}
@@ -141,7 +149,7 @@ export function PublishMenu() {
         </div>
         <p className="hint">
           Visitors can see the rows of your tables but not change them. Forms and web addresses reach your deployed server
-          workflows, as in the editor.
+          workflows, as in the editor. Requests sent from the server go only where your blocks say.
         </p>
       </>
     );
