@@ -734,6 +734,17 @@ textarea.field-input {
   justify-content: center;
   align-items: flex-start;
 }
+/* A drag from empty space draws a selection box, so it mustn't highlight text. */
+.canvas-scroll.selectable {
+  user-select: none;
+}
+.select-box {
+  position: fixed;
+  z-index: 20;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
 .device {
   background: #fff;
   border-radius: 14px;

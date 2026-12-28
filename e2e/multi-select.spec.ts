@@ -79,3 +79,60 @@ test('the Layers panel selects a run of rows with Shift, and Ctrl+A selects ever
   await app.inspector.getByRole('button', { name: /Say Hello/ }).click();
   await expect(picked).toHaveCount(1);
 });
+
+/** Drags a box from a point of the canvas to another. */
+async function dragBox(app: AppPage, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await app.page.mouse.move(from.x, from.y);
+  await app.page.mouse.down();
+  await app.page.mouse.move(to.x, to.y, { steps: 8 });
+  await app.page.mouse.up();
+}
+
+test('dragging a box over empty canvas selects what it touches', async ({ app, page }) => {
+  const canvas = (await app.designCanvas.locator('.canvas-scroll').boundingBox())!;
+  const title = (await app.element('Title').boundingBox())!;
+  const nameBox = (await app.element('Name Box').boundingBox())!;
+  const hello = (await app.element('Say Hello').boundingBox())!;
+
+  // From beside the screen, across the first two elements.
+  const beside = { x: canvas.x + 8, y: title.y + 2 };
+  await dragBox(app, beside, { x: title.x + 30, y: nameBox.y + nameBox.height / 2 });
+  await expect(selected(app)).toHaveCount(2);
+  await expect(app.inspector).toContainText('2 elements selected');
+
+  // With Shift they are added to what is selected.
+  await page.keyboard.down('Shift');
+  await dragBox(app, { x: canvas.x + 8, y: hello.y + 2 }, { x: hello.x + 30, y: hello.y + 6 });
+  await page.keyboard.up('Shift');
+  await expect(selected(app)).toHaveCount(3);
+
+  // A plain click beside the screen still clears it.
+  await page.mouse.click(canvas.x + 8, hello.y);
+  await expect(selected(app)).toHaveCount(0);
+
+  // The screen's own background is empty space too.
+  const screen = (await app.rootElement.boundingBox())!;
+  const greeting = (await app.element('Greeting').boundingBox())!;
+  await dragBox(app, { x: screen.x + screen.width / 2, y: greeting.y + greeting.height + 40 }, { x: title.x + 20, y: title.y + 5 });
+  await expect(selected(app)).toHaveCount(4);
+});
+
+test('a setting changed with several elements selected changes on all of them', async ({ app }) => {
+  await pickTwo(app);
+  const font = app.inspectorField('Font').locator('select');
+  await font.selectOption('mono');
+  for (const name of ['Title', 'Say Hello']) await expect(app.element(name).locator('> :not(.el-tag)')).toHaveCSS('font-family', /monospace/);
+
+  const width = app.inspectorField('Width').locator('input');
+  await width.fill('150');
+  await expect(app.element('Say Hello').locator('> :not(.el-tag)')).toHaveCSS('width', '150px');
+  await expect(app.element('Title').locator('> :not(.el-tag)')).toHaveCSS('width', '150px');
+
+  // Only what both have is offered, and a setting that differs says so.
+  await expect(app.inspectorField('Label')).toHaveCount(0);
+  await app.select('Title');
+  await width.fill('200');
+  await pickTwo(app);
+  await expect(width).toHaveValue('');
+  await expect(width).toHaveAttribute('placeholder', 'Mixed');
+});
