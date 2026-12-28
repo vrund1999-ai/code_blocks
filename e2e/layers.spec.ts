@@ -146,7 +146,8 @@ test('dragging a row moves its element, into and out of boxes', async ({ appNoBo
   await drag('Title', 'Box', 0.1);
   await expect.poll(() => rowNames(tree)).toEqual(['Home (screen)', 'Title', 'Box', 'People List', 'Name', 'Remove']);
   await level('Title', 2);
-  await app.undoButton.click();
+  // Not the toolbar button: dnd-kit swallows clicks for a moment after a drop.
+  await app.page.keyboard.press('Control+z');
   await level('Title', 3);
 
   // Out of the List and the Box, by dropping below the last row, far to the left.
