@@ -1,12 +1,16 @@
 // A comment on the logic graph: a sticky note, or a titled frame around a
 // group of blocks.
 
-import { NodeResizer, type NodeProps } from '@xyflow/react';
+import { NOTE_COLORS } from '@code-blocks/engine/graph';
+import { NodeResizer, NodeToolbar, type NodeProps } from '@xyflow/react';
 import { useEffect, useRef } from 'react';
 import { useProjectStore } from '../model/projectStore';
 
 /** A comment just added, whose text field takes the cursor once shown. */
 export const newComment = { id: '' };
+
+/** How much the size buttons change. */
+const STEP = 20;
 
 export function NoteNode({ id, selected }: NodeProps) {
   const note = useProjectStore((s) => s.project.graph.notes?.find((n) => n.id === id));
@@ -19,12 +23,49 @@ export function NoteNode({ id, selected }: NodeProps) {
   }, [id]);
   if (!note) return null;
   const frame = note.kind === 'frame';
+  const min = frame ? { width: 160, height: 100 } : { width: 120, height: 70 };
+  const color = note.color ?? (frame ? 'grey' : 'yellow');
+  const resize = (by: { width?: number; height?: number }) =>
+    updateNote(id, {
+      width: Math.max(min.width, note.width + (by.width ?? 0)),
+      height: Math.max(min.height, note.height + (by.height ?? 0)),
+    });
   return (
-    <div className={`graph-${note.kind}${selected ? ' selected' : ''}`}>
+    <div className={`graph-${note.kind} note-${color}${selected ? ' selected' : ''}`}>
+      {/* Colours and sizes, for those without a pointer too. */}
+      <NodeToolbar isVisible={selected} className="note-tools">
+        <div role="group" aria-label="Colour">
+          {NOTE_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`swatch note-${c}`}
+              aria-label={c[0].toUpperCase() + c.slice(1)}
+              aria-pressed={c === color}
+              title={c}
+              onClick={() => updateNote(id, { color: c })}
+            />
+          ))}
+        </div>
+        <div role="group" aria-label="Size">
+          {(
+            [
+              ['Narrower', '↔ −', { width: -STEP }],
+              ['Wider', '↔ +', { width: STEP }],
+              ['Shorter', '↕ −', { height: -STEP }],
+              ['Taller', '↕ +', { height: STEP }],
+            ] as const
+          ).map(([name, icon, by]) => (
+            <button key={name} type="button" className="btn" aria-label={name} title={name} onClick={() => resize(by)}>
+              {icon}
+            </button>
+          ))}
+        </div>
+      </NodeToolbar>
       <NodeResizer
         isVisible={selected}
-        minWidth={frame ? 160 : 120}
-        minHeight={frame ? 100 : 70}
+        minWidth={min.width}
+        minHeight={min.height}
         onResizeEnd={(_, box) => updateNote(id, { position: { x: box.x, y: box.y }, width: box.width, height: box.height })}
       />
       {/* Dragged by this strip; typing fields don't drag. */}

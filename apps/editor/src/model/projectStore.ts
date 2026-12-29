@@ -3,7 +3,9 @@ import { immer } from 'zustand/middleware/immer';
 import { blockName, syncCalls } from '@code-blocks/engine/nodes/custom';
 import { defaultConfig, getNodeDef, inputPins } from '@code-blocks/engine/registry';
 import type { VisitorAccess } from '@code-blocks/engine/tables';
-import { cloneElements, cloneNodes, PASTE_OFFSET, type Clip } from './clipboard';
+import { cloneElements, cloneNodes, cloneNotes, pasteOffset, withContents, type Clip } from './clipboard';
+import { measuredSizes } from '../logic/sizes';
+import { DEFAULT_SIZE } from '../logic/tidy';
 import { ELEMENT_DEFS } from './elements';
 import { defaultInitial, makeElement, makeProject, makeScreen, newId, nextElementName, nextName } from './factory';
 import { canPlaceInside, collectIds, findElement, findInProject, findParent, topElements } from './tree';
@@ -37,12 +39,15 @@ interface State {
   lastEdit: { key: string; at: number } | null;
   /** What was last copied. Kept when another project is opened. */
   clipboard: Clip | null;
+  /** The comments and groups selected on the graph; `selection` has the blocks. */
+  selectedNotes: string[];
 }
 
 interface Actions {
   loadProject(project: Project): void;
   setTab(tab: Tab): void;
   select(sel: Selection): void;
+  selectNotes(ids: string[]): void;
   setActiveScreen(id: string): void;
   /** Adds an element of the open screen to the selection, or takes it out. */
   toggleElement(id: string): void;
@@ -142,6 +147,7 @@ function initialState(project: Project): State {
     future: [],
     lastEdit: null,
     clipboard: null,
+    selectedNotes: [],
   };
 }
 
@@ -185,22 +191,28 @@ export const useProjectStore = create<ProjectStore>()(
       if (!clip) return [];
       const { project } = get();
       if (clip.kind === 'nodes') {
-        const d = PASTE_OFFSET * times;
+        const all = [...clip.nodes, ...clip.notes];
         const offset = at
           ? {
-              x: at.x - Math.min(...clip.nodes.map((n) => n.position.x)),
-              y: at.y - Math.min(...clip.nodes.map((n) => n.position.y)),
+              x: at.x - Math.min(...all.map((n) => n.position.x)),
+              y: at.y - Math.min(...all.map((n) => n.position.y)),
             }
-          : { x: d, y: d };
+          : pasteOffset(clip.notes, times);
         const copy = cloneNodes(clip.nodes, clip.edges, project, offset);
+        const notes = cloneNotes(clip.notes, offset);
         mutate((p) => {
+          if (notes.length) (p.graph.notes ??= []).push(...notes);
           p.graph.nodes.push(...copy.nodes);
           p.graph.edges.push(...copy.edges);
           syncCalls(p.graph);
         });
         const ids = copy.nodes.map((n) => n.id);
-        set((s) => void (s.selection = { kind: 'node', id: ids[ids.length - 1], ids }));
-        return ids;
+        const noteIds = notes.map((n) => n.id);
+        set((s) => {
+          s.selection = ids.length ? { kind: 'node', id: ids[ids.length - 1], ids } : null;
+          s.selectedNotes = noteIds;
+        });
+        return [...ids, ...noteIds];
       }
       const elements = cloneElements(clip.elements, project);
       const { parentId, index } = pasteSpot(get(), elements);
@@ -240,7 +252,12 @@ export const useProjectStore = create<ProjectStore>()(
 
       loadProject: (project) => set((s) => ({ ...initialState(project), clipboard: s.clipboard })),
       setTab: (tab) => set((s) => void (s.tab = tab)),
-      select: (sel) => set((s) => void (s.selection = sel)),
+      select: (sel) =>
+        set((s) => {
+          s.selection = sel;
+          s.selectedNotes = [];
+        }),
+      selectNotes: (ids) => set((s) => void (s.selectedNotes = ids)),
       setActiveScreen: (id) =>
         set((s) => {
           s.activeScreenId = id;
@@ -502,7 +519,10 @@ export const useProjectStore = create<ProjectStore>()(
           full.name = nextName(taken, blockName(full));
         }
         mutate((p) => void p.graph.nodes.push({ id, type, position, config: full }));
-        set((s) => void (s.selection = { kind: 'node', id }));
+        set((s) => {
+          s.selection = { kind: 'node', id };
+          s.selectedNotes = [];
+        });
         return id;
       },
       updateNodeConfig: (id, patch) =>
@@ -564,7 +584,10 @@ export const useProjectStore = create<ProjectStore>()(
               : { source: id, sourcePin: pin, target: from.nodeId, targetPin: from.pinId, kind },
           );
         });
-        set((s) => void (s.selection = { kind: 'node', id }));
+        set((s) => {
+          s.selection = { kind: 'node', id };
+          s.selectedNotes = [];
+        });
         return id;
       },
       deleteEdges: (ids) => {
@@ -577,7 +600,7 @@ export const useProjectStore = create<ProjectStore>()(
         const clip = copyOf(get());
         if (!clip) return 0;
         set((s) => void (s.clipboard = clip));
-        return clip.kind === 'elements' ? clip.elements.length : clip.nodes.length;
+        return clip.kind === 'elements' ? clip.elements.length : clip.nodes.length + clip.notes.length;
       },
       cutSelection: () => {
         const clip = copyOf(get());
@@ -587,8 +610,8 @@ export const useProjectStore = create<ProjectStore>()(
           get().deleteElements(clip.elements.map((e) => e.id));
           return clip.elements.length;
         }
-        get().deleteNodes(clip.nodes.map((n) => n.id));
-        return clip.nodes.length;
+        get().deleteNodes([...clip.nodes, ...clip.notes].map((n) => n.id));
+        return clip.nodes.length + clip.notes.length;
       },
       paste: (at) => {
         const clip = get().clipboard;
@@ -642,12 +665,13 @@ function copyOf(s: State): Clip | null {
     const elements = screen ? topElements(screen.root, selectedElementIds(sel)) : [];
     return elements.length ? { kind: 'elements', elements: structuredClone(elements) } : null;
   }
-  if (s.tab === 'logic' && sel?.kind === 'node') {
-    const ids = new Set(sel.ids ?? [sel.id]);
-    const nodes = s.project.graph.nodes.filter((n) => ids.has(n.id));
-    if (!nodes.length) return null;
+  if (s.tab === 'logic') {
+    const blocks = sel?.kind === 'node' ? (sel.ids ?? [sel.id]) : [];
+    const { nodes, notes } = withContents(s.project, [...blocks, ...s.selectedNotes], (id) => measuredSizes.get(id) ?? DEFAULT_SIZE);
+    if (!nodes.length && !notes.length) return null;
+    const ids = new Set(nodes.map((n) => n.id));
     const edges = s.project.graph.edges.filter((e) => ids.has(e.source) && ids.has(e.target));
-    return { kind: 'nodes', nodes: structuredClone(nodes), edges: structuredClone(edges), pastes: 0 };
+    return { kind: 'nodes', nodes: structuredClone(nodes), edges: structuredClone(edges), notes: structuredClone(notes), pastes: 0 };
   }
   return null;
 }
@@ -673,6 +697,7 @@ function pasteSpot(s: State, elements: UIElement[]): { parentId: string; index?:
 
 /** After undo/redo, drop references to things that no longer exist. */
 function fixSelection(s: State) {
+  s.selectedNotes = s.selectedNotes.filter((id) => s.project.graph.notes?.some((n) => n.id === id));
   if (!s.project.screens.some((x) => x.id === s.activeScreenId)) s.activeScreenId = s.project.screens[0].id;
   const sel = s.selection;
   if (sel?.kind === 'element') {

@@ -3,18 +3,52 @@
 
 import { blockName } from '@code-blocks/engine/nodes/custom';
 import { getNodeDef } from '@code-blocks/engine/registry';
+import { isInside, noteRect, type Rect } from '../logic/notes';
 import { defaultProps } from './elements';
 import { newId, nextName } from './factory';
 import { allElements, findInProject, walk } from './tree';
-import type { GraphEdge, GraphNode, Project, UIElement } from './types';
+import type { GraphEdge, GraphNode, GraphNote, Project, UIElement } from './types';
 
 export type Clip =
   | { kind: 'elements'; elements: UIElement[] }
-  /** Blocks with the wires between them. `pastes` moves each paste a bit further. */
-  | { kind: 'nodes'; nodes: GraphNode[]; edges: GraphEdge[]; pastes: number };
+  /** Blocks with the wires between them, and comments. `pastes` moves each paste a bit further. */
+  | { kind: 'nodes'; nodes: GraphNode[]; edges: GraphEdge[]; notes: GraphNote[]; pastes: number };
 
 /** How far each pasted copy of blocks is moved from the last one. */
 export const PASTE_OFFSET = 40;
+
+/**
+ * The blocks and comments to copy: the chosen ones, and whatever is inside a
+ * chosen group, as dragging the group would take it along.
+ */
+export function withContents(
+  project: Project,
+  ids: string[],
+  sizeOf: (id: string) => { width: number; height: number },
+): { nodes: GraphNode[]; notes: GraphNote[] } {
+  const { nodes, notes = [] } = project.graph;
+  const chosen = new Set(ids);
+  const frames = notes.filter((n) => n.kind === 'frame' && chosen.has(n.id)).map(noteRect);
+  const inChosen = (rect: Rect) => frames.some((f) => isInside(rect, f));
+  return {
+    nodes: nodes.filter((n) => chosen.has(n.id) || inChosen({ ...n.position, ...sizeOf(n.id) })),
+    notes: notes.filter((n) => chosen.has(n.id) || inChosen(noteRect(n))),
+  };
+}
+
+/**
+ * How far the `times`-th paste of blocks and comments goes. A group lands below
+ * the one copied, so the two never hold each other's blocks.
+ */
+export function pasteOffset(notes: GraphNote[], times: number): { x: number; y: number } {
+  const frames = notes.filter((n) => n.kind === 'frame');
+  if (!frames.length) return { x: PASTE_OFFSET * times, y: PASTE_OFFSET * times };
+  const height = Math.max(...frames.map((f) => f.position.y + f.height)) - Math.min(...frames.map((f) => f.position.y));
+  return { x: 0, y: (height + PASTE_OFFSET) * times };
+}
+
+export const cloneNotes = (notes: GraphNote[], offset: { x: number; y: number }): GraphNote[] =>
+  notes.map((n) => ({ ...n, id: newId(), position: { x: n.position.x + offset.x, y: n.position.y + offset.y } }));
 
 /** A name for a copy: "Button 1" → "Button 2" (or the next free number), "Card" → "Card 2". */
 export function copyName(taken: string[], name: string): string {

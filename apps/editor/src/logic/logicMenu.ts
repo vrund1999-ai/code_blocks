@@ -16,7 +16,10 @@ export function openBlockMenu(id: string, at: Point, group: (ids: string[]) => v
   const s = useProjectStore.getState();
   const current = s.selection?.kind === 'node' ? (s.selection.ids ?? [s.selection.id]) : [];
   const ids = current.includes(id) ? current : [id];
+  // A block that was part of the selection keeps the comments selected with it.
+  const notes = current.includes(id) ? s.selectedNotes : [];
   s.select({ kind: 'node', id, ids: ids.length > 1 ? ids : undefined });
+  s.selectNotes(notes);
   const chosen = new Set(ids);
   const wires = s.project.graph.edges.filter((e) => chosen.has(e.source) || chosen.has(e.target)).map((e) => e.id);
   const many = ids.length > 1;
@@ -48,14 +51,23 @@ export function openBlockMenu(id: string, at: Point, group: (ids: string[]) => v
 
 /** The menu of a sticky note or a group frame. Deleting a frame leaves its blocks. */
 export function openNoteMenu(id: string, at: Point) {
-  const note = useProjectStore.getState().project.graph.notes?.find((n) => n.id === id);
+  const s = useProjectStore.getState();
+  const note = s.project.graph.notes?.find((n) => n.id === id);
   if (!note) return;
   const frame = note.kind === 'frame';
+  if (!s.selectedNotes.includes(id)) {
+    s.select(null);
+    s.selectNotes([id]);
+  }
   openContextMenu({
     ...at,
     label: frame ? 'Actions for this group' : 'Actions for this comment',
     items: [
+      { label: frame ? 'Cut with its blocks' : 'Cut', keys: `${MOD_KEY}+X`, run: () => void copyOrCut('cut') },
+      { label: frame ? 'Copy with its blocks' : 'Copy', keys: `${MOD_KEY}+C`, run: () => void copyOrCut('copy') },
+      { label: frame ? 'Duplicate with its blocks' : 'Duplicate', keys: `${MOD_KEY}+D`, run: () => void useProjectStore.getState().duplicateSelection() },
       {
+        separated: true,
         label: frame ? 'Remove group, keep blocks' : 'Delete comment',
         keys: 'Delete',
         danger: true,
