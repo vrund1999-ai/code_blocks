@@ -25,11 +25,14 @@ export function NoteNode({ id, selected }: NodeProps) {
   const frame = note.kind === 'frame';
   const min = frame ? { width: 160, height: 100 } : { width: 120, height: 70 };
   const color = note.color ?? (frame ? 'grey' : 'yellow');
-  const resize = (by: { width?: number; height?: number }) =>
+  const resize = (by: { width?: number; height?: number }) => {
+    // The size as it is now: a second press can come before this is redrawn.
+    const now = useProjectStore.getState().project.graph.notes?.find((n) => n.id === id) ?? note;
     updateNote(id, {
-      width: Math.max(min.width, note.width + (by.width ?? 0)),
-      height: Math.max(min.height, note.height + (by.height ?? 0)),
+      width: Math.max(min.width, now.width + (by.width ?? 0)),
+      height: Math.max(min.height, now.height + (by.height ?? 0)),
     });
+  };
   return (
     <div className={`graph-${note.kind} note-${color}${selected ? ' selected' : ''}`}>
       {/* Colours and sizes, for those without a pointer too. */}

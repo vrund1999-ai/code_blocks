@@ -254,12 +254,12 @@ export function LogicCanvas() {
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
-      const next = applyNodeChanges(
-        changes.filter((c) => c.type !== 'remove'),
-        nodesRef.current,
-      );
+      const kept = changes.filter((c) => c.type !== 'remove');
+      const next = applyNodeChanges(kept, nodesRef.current);
       nodesRef.current = next;
-      setNodes(next);
+      // Applied to the newest nodes: `next` can be a render behind, and would
+      // undo a change from the project that is still waiting to be drawn.
+      setNodes((ns) => applyNodeChanges(kept, ns));
       // A selected block moves with the arrow keys (Shift for bigger steps).
       // A drag with the pointer is saved when it ends, in onNodeDragStop.
       if (!dragging.current) {
