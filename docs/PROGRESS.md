@@ -488,7 +488,7 @@ Themes included:
 | AI-2 | Explain this logic | ✅ | 2026-12-29 | [#84](https://github.com/vrund1999-ai/code_blocks/pull/84) |
 | AI-3 | Suggested fixes | ✅ | 2026-12-28 | [#83](https://github.com/vrund1999-ai/code_blocks/pull/83) |
 | AI-4 | Change an open project from a description | ✅ | 2026-12-23 | [#69](https://github.com/vrund1999-ai/code_blocks/pull/69) |
-| AI-5 | Tables, server and custom blocks from descriptions | ✅ | 2026-12-29 |  |
+| AI-5 | Tables, server and custom blocks from descriptions | ✅ | 2026-12-29 | [#85](https://github.com/vrund1999-ai/code_blocks/pull/85) |
 
 ### 8. Quality and engineering
 | ID | Item | Status | Completed | PR |
