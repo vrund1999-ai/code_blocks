@@ -24,6 +24,7 @@ import type { GraphNote } from '../model/types';
 import { makeNameLookup } from '../model/tree';
 import { BlockNode, TYPE_COLORS } from './BlockNode';
 import { BlockSuggestMenu, type SuggestRequest } from './BlockSuggestMenu';
+import { ExplainDialog } from './ExplainDialog';
 import { useFocusStore } from './focus';
 import { openBlockMenu, openCanvasMenu, openNoteMenu, openWireMenu } from './logicMenu';
 import { newComment, NoteNode } from './NoteNode';
@@ -43,6 +44,8 @@ export function LogicCanvas() {
   const { select, moveNodes, deleteNodes, deleteEdges, addEdge, addNode, addWiredNode, addNote } = useProjectStore.getState();
   const rf = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
+  /** The blocks selected when “Explain” was pressed; null while it is closed. */
+  const [explaining, setExplaining] = useState<string[] | null>(null);
   const [suggest, setSuggest] = useState<
     (SuggestRequest & { nodeId: string; client: { x: number; y: number } }) | null
   >(null);
@@ -476,7 +479,13 @@ export function LogicCanvas() {
         >
           ▢ Group
         </button>
+        {graph.nodes.length > 0 && (
+          <button type="button" className="chip" onClick={() => setExplaining(selectedBlocks())} title="What your blocks do, in plain English">
+            📖 Explain
+          </button>
+        )}
       </div>
+      {explaining && <ExplainDialog selected={explaining} onClose={() => setExplaining(null)} />}
       {suggest && <BlockSuggestMenu request={suggest} onPick={pickSuggestion} onClose={closeSuggest} />}
       {graph.nodes.length === 0 && notes.length === 0 && (
         <div className="logic-empty">
