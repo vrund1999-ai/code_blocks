@@ -109,7 +109,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | UX-15 | Box selection and shared settings for several elements | P3 | Shipped: drag from empty canvas or the screen's background to draw a selection box (Ctrl/⌘ or Shift adds to the selection; a Box or List is picked only when all of it is inside, otherwise the box picks among its elements); Settings shows what the selected elements share and changes it on all of them, marking differing values *Mixed* |
 | UX-16 | Copy, paste and colours for graph comments and groups | P3 | Split from UX-6: copy, cut, paste and duplicate leave notes and frames behind today; resizing them also needs a pointer |
 | UX-17 | Toolbar fits narrower windows | P3 | Shipped: when it runs out of room the toolbar drops words a step at a time (the app's name, then the labels of Export, Import, Server and Publish, then the tabs, account and problem message), keeping icons and the buttons' names for screen readers. Every button fits down to 768 px; narrower phones are part of UX-11 |
-| UX-18 | Save status readable in a full toolbar | P3 | Since UX-17, when the toolbar is tight the save status can shrink to a letter or two (seen at 1280 px while running) instead of counting as something that doesn't fit |
+| UX-18 | Save status readable in a full toolbar | P3 | Shipped: the status no longer shrinks. When the toolbar is full it shows just an icon, with the words on hover and for screen readers. Room is kept for the usual words, so buttons don't move as *Saving…* becomes *Saved* |
 
 ## 4. UI elements and styling
 | ID | Item | Priority | Notes |
