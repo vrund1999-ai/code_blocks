@@ -800,6 +800,41 @@ textarea.field-input {
   flex-shrink: 0;
   max-width: 100%;
 }
+/* The designer's frame, with the edge that resizes it just outside. */
+.device-wrap {
+  position: relative;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.device-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -18px;
+  width: 16px;
+  cursor: ew-resize;
+  touch-action: none;
+  border-radius: 8px;
+}
+.device-resize::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 24px);
+  left: 5px;
+  width: 6px;
+  height: 48px;
+  border-radius: 3px;
+  background: #ced4da;
+}
+.device-resize:hover::after,
+.device-resize:focus-visible::after,
+.device-resize:active::after {
+  background: var(--accent);
+}
+.width-note {
+  font-size: 13px;
+  color: var(--muted);
+}
 .device-bar {
   display: flex;
   align-items: center;

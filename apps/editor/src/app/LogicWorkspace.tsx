@@ -4,7 +4,7 @@
 import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useState } from 'react';
-import { DeviceFrame } from '../designer/DesignCanvas';
+import { DEVICES, DeviceFrame } from '../designer/DesignCanvas';
 import { LogicCanvas } from '../logic/LogicCanvas';
 import { NodePalette } from '../logic/NodePalette';
 import { RunLog } from '../logic/RunLog';
@@ -55,7 +55,7 @@ function LogicPreview() {
       </div>
       {!running && <p className="hint">Press ▶ Run, then use the app here and watch your blocks light up.</p>}
       <div className="logic-preview-body">
-        <DeviceFrame device="phone" title={running ? 'Running' : 'Preview'}>
+        <DeviceFrame width={DEVICES.phone.width} title={running ? 'Running' : 'Preview'}>
           <AppView screenId={running && runScreen ? runScreen : screenId} mode={running ? 'run' : 'static'} />
         </DeviceFrame>
       </div>
