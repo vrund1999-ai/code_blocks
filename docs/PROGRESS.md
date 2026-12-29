@@ -438,7 +438,7 @@ Themes included:
 | UX-14 | Drag to reorder in the layers panel | ✅ | 2026-12-28 | [#78](https://github.com/vrund1999-ai/code_blocks/pull/78) |
 | UX-15 | Box selection and shared settings for several elements | ✅ | 2026-12-28 | [#79](https://github.com/vrund1999-ai/code_blocks/pull/79) |
 | UX-16 | Copy, paste and colours for graph comments and groups | ⬜ | | |
-| UX-17 | Toolbar fits narrower windows | ✅ | 2026-12-29 |  |
+| UX-17 | Toolbar fits narrower windows | ✅ | 2026-12-29 | [#87](https://github.com/vrund1999-ai/code_blocks/pull/87) |
 
 ### 4. UI elements and styling
 | ID | Item | Status | Completed | PR |
