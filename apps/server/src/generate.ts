@@ -30,6 +30,8 @@ const types = <T extends string>(list: T[]) => z.enum(list as [T, ...T[]]);
 const elementType = types(Object.keys(ELEMENT_GUIDE) as AppSpec['screens'][number]['elements'][number]['type'][]);
 const element = { id: z.string(), type: elementType, parent: z.string(), name: z.string(), settings: z.array(setting) };
 const variable = z.strictObject({ name: z.string(), type: z.enum(['text', 'number', 'boolean', 'list', 'record']), initial: z.string() });
+const column = { name: z.string(), type: z.enum(['text', 'number', 'boolean']) };
+const table = z.strictObject({ name: z.string(), visitors: z.enum(['read', 'read-add', 'add']), columns: z.array(z.strictObject(column)) });
 const block = z.strictObject({ id: z.string(), type: types(BLOCKS.map((b) => b.type)), settings: z.array(setting) });
 const wire = z.strictObject({ from: z.string(), fromPin: z.string(), to: z.string(), toPin: z.string() });
 
@@ -37,6 +39,7 @@ export const appSpecSchema = z.strictObject({
   name: z.string(),
   screens: z.array(z.strictObject({ name: z.string(), elements: z.array(z.strictObject(element)) })),
   variables: z.array(variable),
+  tables: z.array(table),
   blocks: z.array(block),
   wires: z.array(wire),
 }) satisfies z.ZodType<AppSpec>;
@@ -49,6 +52,8 @@ export const appChangesSchema = z.strictObject({
   removeElements: z.array(z.string()),
   moveElements: z.array(z.strictObject({ id: z.string(), screen: z.string(), parent: z.string(), before: z.string() })),
   addVariables: z.array(variable),
+  addTables: z.array(table),
+  addColumns: z.array(z.strictObject({ ...column, table: z.string() })),
   addBlocks: z.array(block),
   changeBlocks: z.array(z.strictObject({ id: z.string(), settings: z.array(setting) })),
   removeBlocks: z.array(z.string()),

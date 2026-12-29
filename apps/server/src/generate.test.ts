@@ -17,13 +17,15 @@ const changes: AppChanges = {
   removeElements: [],
   moveElements: [],
   addVariables: [],
+  addTables: [],
+  addColumns: [],
   addBlocks: [],
   changeBlocks: [],
   removeBlocks: [],
   addWires: [],
   removeWires: [],
 };
-const spec: AppSpec = { name: 'Tips', screens: [{ name: 'Home', elements: [] }], variables: [], blocks: [], wires: [] };
+const spec: AppSpec = { name: 'Tips', screens: [{ name: 'Home', elements: [] }], variables: [], tables: [], blocks: [], wires: [] };
 const ask = (description: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description }) });
 const message = async (res: Response) => ((await res.json()) as { error: { message: string } }).error.message;
 
@@ -172,9 +174,10 @@ describe('what Claude is told', () => {
     }
   });
 
-  it('lists the blocks, without the ones that need tables or a server', () => {
-    expect(SYSTEM_PROMPT).toContain('- event.click ');
-    expect(SYSTEM_PROMPT).not.toContain('- table.add ');
-    expect(SYSTEM_PROMPT).not.toContain('- action.fetch ');
+  it('lists the blocks, table, server, web request and custom ones too', () => {
+    for (const type of ['event.click', 'table.add', 'server.schedule', 'action.fetch', 'custom.define', 'custom.call']) {
+      expect(SYSTEM_PROMPT).toContain(`- ${type} `);
+    }
+    expect(SYSTEM_PROMPT).toContain('table: a table name');
   });
 });

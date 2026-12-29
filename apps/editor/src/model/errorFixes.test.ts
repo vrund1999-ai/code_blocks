@@ -85,7 +85,7 @@ describe('fixRequest', () => {
     expect(fixRequest(withBlock('flow.repeat'), 'b', 'Too many steps.')).toMatch(/\(id b\).*Too many steps\./);
   });
 
-  it('is nothing for blocks “Change this app” isn’t offered', () => {
-    expect(fixRequest(withBlock('action.fetch'), 'b', 'No answer.')).toBeNull();
+  it('is nothing for a block that isn’t there', () => {
+    expect(fixRequest(withBlock('action.fetch'), 'gone', 'No answer.')).toBeNull();
   });
 });

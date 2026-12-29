@@ -33,7 +33,7 @@ const WORDING = {
     title: '🪄 Change this app',
     question: 'What should change?',
     example: 'Add a button that clears the list.',
-    sent: 'What you type, and this app’s screens, words, variables and blocks, are sent to Claude, an AI made by Anthropic. Settings of table, server and web request blocks are not. Nothing changes until you accept.',
+    sent: 'What you type, and this app’s screens, words, variables, table columns and blocks, are sent to Claude, an AI made by Anthropic. Table rows, secrets and the addresses in web request blocks are not. Nothing changes until you accept.',
     button: 'Suggest changes',
     working: 'Working… this can take a minute',
     left: (n: number) => ` You have ${n} left today.`,
