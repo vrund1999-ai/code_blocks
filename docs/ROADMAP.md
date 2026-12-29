@@ -156,7 +156,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | --- | --- | --- | --- |
 | AI-1 | "Describe your app" → generate screens and blocks | P2 | Shipped: *Projects* → *✨ Describe your app* builds a new project with Claude. It needs an account and a server with an API key, with a daily cap per account and in all. Tables, server blocks, web requests and custom blocks aren't offered to it yet. Changing an open project is AI-4 |
 | AI-2 | "Explain this logic" in plain English | P3 | |
-| AI-3 | Suggested fixes for blocks that show errors | P3 | |
+| AI-3 | Suggested fixes for blocks that show errors | P3 | Shipped: a block's warning offers one-click fixes worked out in the editor (`model/errorFixes.ts`): pick or make the element, variable or screen it needs, name it, or delete a block that can't work where it is. Where there are none, *✨ Ask Claude to fix it* opens *Change this app* (AI-4) with the request filled in; blocks that dialog isn't offered (tables, server, web request, custom) have no such button. Fixes show on the block, not in its Settings panel |
 | AI-4 | Change an open project from a description | P3 | Shipped: *Projects* → *🪄 Change this app* sends an outline of the project, gets back a list of edits, shows them, and applies them as one undo step. It can't remove or rename screens or variables, or change the theme |
 | AI-5 | Tables, server and custom blocks from descriptions | P3 | Split from AI-4: neither *Describe your app* nor *Change this app* is offered table, server, web request or custom blocks |
 

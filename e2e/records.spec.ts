@@ -75,7 +75,7 @@ test.describe('record blocks', () => {
   test('two fields with the same name show an error on the block', async ({ appNoBoot: app }) => {
     const make = app.block('data.makeRecord');
     await make.getByLabel('Field 2 name').fill('Name');
-    await expect(make.locator('.block-problem')).toHaveText('⚠ Two fields in this “Make record” block are called “Name”.');
+    await expect(make.locator('.block-problem')).toContainText('⚠ Two fields in this “Make record” block are called “Name”.');
   });
 
   test('a record output cannot be wired into a number input', async ({ appNoBoot: app }) => {

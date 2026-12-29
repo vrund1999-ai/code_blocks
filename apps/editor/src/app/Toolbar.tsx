@@ -16,6 +16,7 @@ import { pushToast, useRuntimeStore } from '../runtime/runtimeStore';
 import { TEMPLATES } from '../templates';
 import { AccountMenu } from './AccountMenu';
 import { DescribeApp } from './DescribeApp';
+import { closeDescribe, openDescribe, useDescribeStore } from './describeStore';
 import { PublishMenu } from './PublishMenu';
 import { ServerMenu } from './ServerMenu';
 import { VersionHistory } from './VersionHistory';
@@ -274,7 +275,7 @@ export function Toolbar() {
   const running = useRuntimeStore((s) => s.running);
   const error = useRuntimeStore((s) => s.error);
   const [menu, setMenu] = useState(false);
-  const [describing, setDescribing] = useState<'new' | 'change' | null>(null);
+  const describing = useDescribeStore((s) => s.request);
   const [history, setHistory] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -317,11 +318,12 @@ export function Toolbar() {
         <button className="btn" onClick={() => setMenu(!menu)} aria-expanded={menu}>
           📁 Projects ▾
         </button>
-        {menu && <ProjectsMenu onClose={() => setMenu(false)} onDescribe={setDescribing} onHistory={() => setHistory(true)} />}
+        {menu && <ProjectsMenu onClose={() => setMenu(false)} onDescribe={openDescribe} onHistory={() => setHistory(true)} />}
       </div>
       {describing && (
         <DescribeApp
-          mode={describing}
+          mode={describing.mode}
+          text={describing.text}
           onBuilt={(p) => openProject(p)}
           onChange={(p) => {
             stopApp();
@@ -329,7 +331,7 @@ export function Toolbar() {
             keepVersion(useProjectStore.getState().project, 'Before “Change this app”').catch(() => {});
             useProjectStore.getState().applyProject(p);
           }}
-          onClose={() => setDescribing(null)}
+          onClose={closeDescribe}
         />
       )}
       {history && <VersionHistory onClose={() => setHistory(false)} />}

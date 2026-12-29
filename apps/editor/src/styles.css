@@ -1720,6 +1720,24 @@ textarea.field-input {
   background: #fff5f5;
   color: var(--danger);
 }
+.block-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.block-fix {
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.block-fix:hover {
+  background: #f1f3f5;
+}
 .block > :last-child:not(.block-problem) {
   padding-bottom: 8px;
 }
