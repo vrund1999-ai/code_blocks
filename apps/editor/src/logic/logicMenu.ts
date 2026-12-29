@@ -3,6 +3,8 @@
 import { copyOrCut, MOD_KEY, pasteCopied } from '../app/clipboardActions';
 import { openContextMenu } from '../app/contextMenuStore';
 import { useProjectStore } from '../model/projectStore';
+import { toggleBreakpoint, useDebugStore } from '../runtime/debugStore';
+import { canPauseAt } from './canPauseAt';
 
 type Point = { x: number; y: number };
 
@@ -18,6 +20,11 @@ export function openBlockMenu(id: string, at: Point, group: (ids: string[]) => v
   const chosen = new Set(ids);
   const wires = s.project.graph.edges.filter((e) => chosen.has(e.source) || chosen.has(e.target)).map((e) => e.id);
   const many = ids.length > 1;
+  const node = s.project.graph.nodes.find((n) => n.id === id);
+  const pause =
+    !many && node && canPauseAt(node.type)
+      ? [{ label: useDebugStore.getState().breakpoints[id] ? 'Remove pause point' : 'Pause here when running', separated: true, run: () => toggleBreakpoint(id) }]
+      : [];
   openContextMenu({
     ...at,
     label: many ? `Actions for ${ids.length} blocks` : 'Actions for this block',
@@ -26,6 +33,7 @@ export function openBlockMenu(id: string, at: Point, group: (ids: string[]) => v
       { label: 'Copy', keys: `${MOD_KEY}+C`, run: () => void copyOrCut('copy') },
       { label: 'Duplicate', keys: `${MOD_KEY}+D`, run: () => void useProjectStore.getState().duplicateSelection() },
       { label: many ? 'Group these blocks' : 'Group this block', separated: true, run: () => group(ids) },
+      ...pause,
       { label: 'Disconnect', disabled: !wires.length, separated: true, run: () => useProjectStore.getState().deleteEdges(wires) },
       {
         label: many ? `Delete ${ids.length} blocks` : 'Delete',

@@ -114,7 +114,15 @@ export function LogicCanvas() {
   useEffect(() => {
     if (!focusId || !started) return;
     useFocusStore.setState({ blockId: null });
-    void rf.fitView({ nodes: [{ id: focusId }], duration: 300, maxZoom: 1 });
+    // Not fitView: it waits for the blocks to change, so asked while nothing
+    // else is changing (as when the app pauses) it never happens.
+    const at = rf.getInternalNode(focusId);
+    if (!at) return;
+    const { width = DEFAULT_SIZE.width, height = DEFAULT_SIZE.height } = at.measured;
+    void rf.setCenter(at.internals.positionAbsolute.x + width / 2, at.internals.positionAbsolute.y + height / 2, {
+      zoom: 1,
+      duration: 300,
+    });
   }, [focusId, started, rf]);
 
   /** Where every block and comment is now, with its size. */
