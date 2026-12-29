@@ -312,11 +312,11 @@ export function Toolbar() {
         <span className="logo" aria-hidden>
           ◆
         </span>{' '}
-        Code Blocks
+        <span className="brand-name">Code Blocks</span>
       </h1>
       <div className="menu-anchor" ref={menuRef}>
         <button className="btn" onClick={() => setMenu(!menu)} aria-expanded={menu}>
-          📁 Projects ▾
+          📁 <span className="tool-label">Projects</span> ▾
         </button>
         {menu && <ProjectsMenu onClose={() => setMenu(false)} onDescribe={openDescribe} onHistory={() => setHistory(true)} />}
       </div>
@@ -340,20 +340,20 @@ export function Toolbar() {
 
       <div className="tabs">
         <button className={`tab ${tab === 'design' ? 'active' : ''}`} onClick={() => setTab('design')}>
-          🎨 Design
+          🎨 <span className="tool-label">Design</span>
         </button>
         <button className={`tab ${tab === 'logic' ? 'active' : ''}`} data-tour="logic-tab" onClick={() => setTab('logic')}>
-          ⚡ Logic
+          ⚡ <span className="tool-label">Logic</span>
         </button>
         <button className={`tab ${tab === 'data' ? 'active' : ''}`} onClick={() => setTab('data')}>
-          ▦ Data
+          ▦ <span className="tool-label">Data</span>
         </button>
       </div>
 
       <div className="spacer" />
       {error && (
         <button className="error-pill" onClick={showErrorBlock} title={error.message}>
-          ⚠ Problem in a block — show me
+          ⚠ <span className="tool-label">Problem in a block — show me</span>
         </button>
       )}
       <button className="btn icon" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo" aria-keyshortcuts="Control+Z">
@@ -370,10 +370,10 @@ export function Toolbar() {
         ↷
       </button>
       <button className="btn" onClick={() => downloadProject(useProjectStore.getState().project)} title="Download as a file">
-        ⬇ Export
+        ⬇ <span className="tool-label">Export</span>
       </button>
       <button className="btn" onClick={() => fileRef.current?.click()} title="Open a project file">
-        ⬆ Import
+        ⬆ <span className="tool-label">Import</span>
       </button>
       <input
         ref={fileRef}

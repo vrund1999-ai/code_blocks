@@ -331,7 +331,7 @@ export function AccountMenu() {
         aria-expanded={menuOpen}
         title={user ? `Signed in as ${user.email}` : 'Sign in or create an account'}
       >
-        👤 {user ? <span className="account-email">{user.email}</span> : 'Sign in'}
+        👤 {user ? <span className="account-email">{user.email}</span> : <span className="tool-label">Sign in</span>}
       </button>
       {menuOpen && (
         <div className="menu account-menu" role="dialog" aria-label="Account">
