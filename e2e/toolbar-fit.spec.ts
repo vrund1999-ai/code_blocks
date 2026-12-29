@@ -8,7 +8,7 @@ const WIDTHS = [1600, 1440, 1366, 1280, 1180, 1100, 1024, 960, 900, 820, 768];
 /** Toolbar controls that are cut off or off the screen. */
 const cutOff = (page: Page) =>
   page.locator('.toolbar').evaluate((bar) =>
-    [...bar.querySelectorAll<HTMLElement>('button:not(.save-status)')]
+    [...bar.querySelectorAll<HTMLElement>('button, .save-status')]
       .filter((b) => !b.closest('.menu') && b.offsetParent !== null)
       .filter((b) => {
         const box = b.getBoundingClientRect();
@@ -49,6 +49,22 @@ test('words come back when there is room again', async ({ app, page }) => {
   await expect.poll(width).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1600, height: 800 });
   await expect.poll(width).toBeGreaterThan(20);
+});
+
+test('the save status is whole or just its icon, never a few letters', async ({ app, page }) => {
+  await expect(app.runButton).toBeVisible();
+  await app.projectName.fill('Something to save');
+  await expect(app.saveStatus).toHaveText('Saved in this browser');
+  await expectAllToFit(page);
+
+  const words = app.saveStatus.locator('.status-words');
+  const width = async () => (await words.boundingBox())!.width;
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await expect.poll(width).toBeGreaterThan(100);
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect.poll(width).toBeLessThanOrEqual(1);
+  // The words are still there to read on hover.
+  await expect(app.saveStatus).toHaveAttribute('title', /Sign in to keep projects/);
 });
 
 test.describe('signed in', () => {

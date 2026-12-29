@@ -5,7 +5,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 
-const STEPS = 5;
+const STEPS = 6;
 
 export function useFitToolbar() {
   const ref = useRef<HTMLElement>(null);

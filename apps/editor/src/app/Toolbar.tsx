@@ -222,8 +222,8 @@ function SaveIndicator() {
   if (status === 'conflict') {
     return (
       <div className="menu-anchor">
-        <button className="save-status problem" onClick={() => setOpen(!open)} aria-expanded={open}>
-          ⚠ Changed somewhere else
+        <button className="save-status problem" onClick={() => setOpen(!open)} aria-expanded={open} title="Changed somewhere else">
+          ⚠ <span className="tool-label status-words">Changed somewhere else</span>
         </button>
         {open && (
           <div className="menu save-conflict" role="dialog" aria-label="Which copy to keep">
@@ -252,17 +252,19 @@ function SaveIndicator() {
       </div>
     );
   }
-  const [text, title] = {
-    pending: ['Saving…', ''],
-    saving: ['Saving…', ''],
-    browser: ['Saved in this browser', 'Sign in to keep projects on your account and open them in any browser.'],
-    saved: ['☁ Saved to your account', ''],
-    offline: ['⚠ Not saved to your account', `${problem} It’s kept in this browser for now.`],
-    refused: ['⚠ Kept in this browser', problem],
+  // In a full toolbar only the icon shows (styles.css), so the words are also on hover.
+  const [icon, words, detail] = {
+    pending: ['', 'Saving…', ''],
+    saving: ['', 'Saving…', ''],
+    browser: ['', 'Saved in this browser', 'Sign in to keep projects on your account and open them in any browser.'],
+    saved: ['☁', 'Saved to your account', ''],
+    offline: ['⚠', 'Not saved to your account', `${problem} It’s kept in this browser for now.`],
+    refused: ['⚠', 'Kept in this browser', problem],
   }[status];
   return (
-    <span className={`save-status ${text.startsWith('⚠') ? 'problem' : ''}`} role="status" title={title || undefined}>
-      {text}
+    <span className={`save-status ${icon === '⚠' ? 'problem' : ''}`} data-status={status} role="status" title={detail || words}>
+      {icon && `${icon} `}
+      <span className="tool-label status-words">{words}</span>
     </span>
   );
 }

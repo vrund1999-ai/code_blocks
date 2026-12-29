@@ -72,11 +72,20 @@ textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Room is kept for the usual words, so buttons don't move as *Saving…* turns into *Saved*. */
 .toolbar > .save-status {
-  flex-shrink: 100;
+  min-width: 150px;
+}
+.toolbar[data-compact~='2'] > .save-status {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+/* Statuses with no icon of their own get one when their words are hidden. */
+.toolbar[data-compact~='2'] > .save-status[data-status='browser']::before {
+  content: '💾';
+}
+.toolbar[data-compact~='2'] > .save-status[data-status='pending']::before,
+.toolbar[data-compact~='2'] > .save-status[data-status='saving']::before {
+  content: '⏳';
 }
 .brand {
   font-weight: 700;
@@ -90,41 +99,42 @@ textarea {
  * buttons keep their names.
  */
 .toolbar[data-compact~='1'] .brand-name,
-.toolbar[data-compact~='2'] > .btn .tool-label,
-.toolbar[data-compact~='3'] .server-label,
-.toolbar[data-compact~='3'] .publish-label,
-.toolbar[data-compact~='3'] .account-email,
-.toolbar[data-compact~='4'] .tool-label {
+.toolbar[data-compact~='2'] .status-words,
+.toolbar[data-compact~='3'] > .btn .tool-label,
+.toolbar[data-compact~='4'] .server-label,
+.toolbar[data-compact~='4'] .publish-label,
+.toolbar[data-compact~='4'] .account-email,
+.toolbar[data-compact~='5'] .tool-label {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.toolbar[data-compact~='4'] .tab {
+.toolbar[data-compact~='5'] .tab {
   padding: 6px 10px;
 }
-.toolbar[data-compact~='4'] > .error-pill {
+.toolbar[data-compact~='5'] > .error-pill {
   flex-shrink: 0;
   min-width: 0;
 }
-.toolbar[data-compact~='4'] > .project-name {
+.toolbar[data-compact~='5'] > .project-name {
   width: 120px;
 }
-.toolbar[data-compact~='5'] {
+.toolbar[data-compact~='6'] {
   gap: 4px;
   padding: 8px 6px;
 }
-.toolbar[data-compact~='5'] > .btn,
-.toolbar[data-compact~='5'] > .menu-anchor > .btn,
-.toolbar[data-compact~='5'] .tab {
+.toolbar[data-compact~='6'] > .btn,
+.toolbar[data-compact~='6'] > .menu-anchor > .btn,
+.toolbar[data-compact~='6'] .tab {
   padding: 6px 8px;
 }
-.toolbar[data-compact~='5'] .brand,
-.toolbar[data-compact~='5'] .tabs {
+.toolbar[data-compact~='6'] .brand,
+.toolbar[data-compact~='6'] .tabs {
   margin: 0;
 }
-.toolbar[data-compact~='5'] > .project-name {
+.toolbar[data-compact~='6'] > .project-name {
   min-width: 60px;
   width: 60px;
 }
