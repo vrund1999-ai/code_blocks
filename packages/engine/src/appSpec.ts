@@ -4,6 +4,7 @@
 // setting is text, which the editor converts.
 
 import type { ElementType } from './graph';
+import type { ColumnType, VisitorAccess } from './tables';
 
 export interface SpecSetting {
   key: string;
@@ -20,10 +21,22 @@ export interface SpecElement {
   settings: SpecSetting[];
 }
 
+export interface SpecColumn {
+  name: string;
+  type: ColumnType;
+}
+
+export interface SpecTable {
+  name: string;
+  visitors: VisitorAccess;
+  columns: SpecColumn[];
+}
+
 export interface AppSpec {
   name: string;
   screens: { name: string; elements: SpecElement[] }[];
   variables: { name: string; type: 'text' | 'number' | 'boolean' | 'list' | 'record'; initial: string }[];
+  tables: SpecTable[];
   blocks: { id: string; type: string; settings: SpecSetting[] }[];
   wires: { from: string; fromPin: string; to: string; toPin: string }[];
 }
@@ -47,6 +60,9 @@ export interface AppChanges {
   /** To another place, keeping everything about the element. */
   moveElements: { id: string; screen: string; parent: string; before: string }[];
   addVariables: AppSpec['variables'];
+  addTables: SpecTable[];
+  /** New columns for tables the app already has, each named by its table. */
+  addColumns: (SpecColumn & { table: string })[];
   addBlocks: AppSpec['blocks'];
   changeBlocks: { id: string; settings: SpecSetting[] }[];
   removeBlocks: string[];
@@ -55,12 +71,10 @@ export interface AppChanges {
 }
 
 /**
- * Whether the model is told how a block works. The others need tables, the
- * server, a web address or blocks of the user's own, and their settings (which
- * can hold keys) are never sent to it.
+ * Settings of an existing block that are never sent to the model: a web request's
+ * address and the data it sends can hold keys.
  */
-export const describable = (block: { type: string; category: string }) =>
-  !['tables', 'server', 'custom'].includes(block.category) && block.type !== 'action.fetch';
+export const isPrivateSetting = (blockType: string, key: string) => blockType === 'action.fetch' && (key === 'url' || key === 'body');
 
 /** The longest project outline, as JSON, that can be sent to be changed. */
 export const MAX_OUTLINE = 60_000;

@@ -2,12 +2,27 @@
 // what an edit names is touched, and what was done is listed for the person to
 // accept.
 
-import { describable, type AppChanges } from '@code-blocks/engine/appSpec';
+import type { AppChanges } from '@code-blocks/engine/appSpec';
+import { syncCalls } from '@code-blocks/engine/nodes/custom';
 import { parseProject } from '@code-blocks/engine/project';
 import { defaultConfig, getNodeDef } from '@code-blocks/engine/registry';
 import { ELEMENT_DEFS } from './elements';
 import { makeScreen, newId, nextName } from './factory';
-import { addElement, addWire, applyBlockSettings, applySetting, findVariable, initialValue, layOut, pinId, refsTo } from './fromSpec';
+import {
+  addColumn,
+  addElement,
+  addTable,
+  addWire,
+  applyBlockSettings,
+  applySetting,
+  findTable,
+  findVariable,
+  inDefiningOrder,
+  initialValue,
+  layOut,
+  pinId,
+  refsTo,
+} from './fromSpec';
 import { canPlaceInside, collectIds, findParent, makeNameLookup, walk } from './tree';
 import type { GraphNode, Project, UIElement } from './types';
 
@@ -58,6 +73,24 @@ export function applyChanges(current: Project, changes: AppChanges): Changed {
     const name = nextName(project.variables.map((x) => x.name), v.name.trim() || 'my value');
     project.variables.push({ id: newId(), name, type: v.type, initial: initialValue(v.type, v.initial) });
     done.push(`Adds the variable “${name}”`);
+  }
+
+  /** Said in the list, as it decides who sees the rows once the app is published. */
+  const seen = { read: 'visitors can see its rows', 'read-add': 'visitors can see and add rows', add: 'visitors can only add rows' };
+  for (const t of changes.addTables) {
+    if (findTable(project, t.name)) {
+      skipped++;
+      continue;
+    }
+    const added = addTable(project, t);
+    skipped += added.skipped;
+    done.push(`Adds the table “${added.table.name}” (${seen[added.table.visitors ?? 'read']})`);
+  }
+
+  for (const c of changes.addColumns) {
+    const table = findTable(project, c.table);
+    if (table && addColumn(table, c)) done.push(`Adds the column “${c.name.trim()}” to the table “${table.name}”`);
+    else skipped++;
   }
 
   for (const s of changes.addScreens) {
@@ -144,11 +177,11 @@ export function applyChanges(current: Project, changes: AppChanges): Changed {
   }
   listed('Removes', removed);
 
-  const refs = refsTo(project, elements);
+  const refs = refsTo(project, elements, nodes);
   const added: GraphNode[] = [];
-  for (const b of changes.addBlocks) {
+  for (const b of inDefiningOrder(changes.addBlocks)) {
     const def = getNodeDef(b.type);
-    if (!def || !describable(def) || nodes.has(b.id)) {
+    if (!def || nodes.has(b.id)) {
       skipped++;
       continue;
     }
@@ -163,7 +196,7 @@ export function applyChanges(current: Project, changes: AppChanges): Changed {
   for (const c of changes.changeBlocks) {
     const node = nodes.get(c.id);
     const def = node && getNodeDef(node.type);
-    if (!node || !def || !describable(def)) {
+    if (!node || !def) {
       skipped++;
       continue;
     }
@@ -172,6 +205,11 @@ export function applyChanges(current: Project, changes: AppChanges): Changed {
     if (JSON.stringify(node.config) !== before) altered.push(node);
   }
   listed('Changes', altered);
+
+  // Calls take on their definition's inputs before anything is wired to them.
+  const graph = { nodes: [...nodes.values()], edges };
+  syncCalls(graph);
+  edges = graph.edges;
 
   const lookup = makeNameLookup(project);
   for (const w of changes.addWires) {

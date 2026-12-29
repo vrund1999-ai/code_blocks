@@ -19,6 +19,7 @@ const spec: AppSpec = {
     },
   ],
   variables: [{ name: 'guests', type: 'list', initial: '[]' }],
+  tables: [],
   blocks: [
     { id: 'click', type: 'event.click', settings: s({ element: 'add' }) },
     { id: 'typed', type: 'data.getInputValue', settings: s({ element: 'box' }) },

@@ -14,6 +14,8 @@ const none: AppChanges = {
   removeElements: [],
   moveElements: [],
   addVariables: [],
+  addTables: [],
+  addColumns: [],
   addBlocks: [],
   changeBlocks: [],
   removeBlocks: [],
@@ -35,6 +37,7 @@ const spec: AppSpec = {
     },
   ],
   variables: [{ name: 'guests', type: 'list', initial: '[]' }],
+  tables: [],
   blocks: [
     { id: 'click', type: 'event.click', settings: s({ element: 'add' }) },
     { id: 'rec', type: 'data.makeRecord', settings: s({ fields: 'name', f_name: 'Ada' }) },
@@ -67,10 +70,13 @@ describe('describing the open project', () => {
     expect(outline.blocks.find((b) => b.id === push.id)!.settings).toEqual([{ key: 'variable', value: 'guests' }]);
   });
 
-  it('keeps the settings of web request blocks to itself', () => {
+  it('keeps the address and body of web request blocks to itself', () => {
     const { project } = guests();
-    project.graph.nodes.push({ id: 'web', type: 'action.fetch', position: { x: 0, y: 0 }, config: { url: 'https://api.example.test?key=secret' } });
-    expect(JSON.stringify(describeProject(project))).not.toContain('secret');
+    const config = { method: 'POST', url: 'https://api.example.test?key=secret', body: 'token=secret', field: 'items' };
+    project.graph.nodes.push({ id: 'web', type: 'action.fetch', position: { x: 0, y: 0 }, config });
+    const outline = describeProject(project);
+    expect(JSON.stringify(outline)).not.toContain('secret');
+    expect(outline.blocks.find((b) => b.id === 'web')!.settings).toEqual(s({ method: 'POST', field: 'items' }));
   });
 });
 
@@ -146,11 +152,68 @@ describe('changing the open project', () => {
       ...none,
       removeElements: ['nothing'],
       changeElements: [{ id: 'nothing', name: 'x', settings: [] }],
-      addBlocks: [{ id: 'w', type: 'action.fetch', settings: [] }],
+      addBlocks: [{ id: 'w', type: 'action.fly', settings: [] }],
       // “Then” already leads somewhere.
       addWires: [{ from: click.id, fromPin: 'next', to: push.id, toPin: 'in' }],
     });
     expect(changed).toMatchObject({ done: [], skipped: 4 });
+  });
+
+  it('adds tables and columns, with blocks that use them', () => {
+    const { project } = guests();
+    const first = applyChanges(project, {
+      ...none,
+      addTables: [{ name: 'Sign-ups', visitors: 'add', columns: [{ name: 'email', type: 'text' }, { name: 'id', type: 'number' }] }],
+      addBlocks: [{ id: 'save', type: 'table.add', settings: s({ table: 'sign-ups' }) }],
+    });
+    expect(first.skipped).toBe(1); // “id” is every row’s own number.
+    expect(first.done).toEqual(['Adds the table “Sign-ups” (visitors can only add rows)', 'Adds the block Add row']);
+    const [table] = first.project.tables;
+    expect(table).toMatchObject({ visitors: 'add', columns: [{ name: 'email', type: 'text' }] });
+    expect(first.project.graph.nodes.find((n) => n.type === 'table.add')!.config.table).toBe(table.id);
+
+    const second = applyChanges(first.project, { ...none, addColumns: [{ table: 'Sign-ups', name: 'age', type: 'number' }] });
+    expect(second.done).toEqual(['Adds the column “age” to the table “Sign-ups”']);
+    expect(describeProject(second.project).tables).toEqual([
+      { name: 'Sign-ups', visitors: 'add', columns: [{ name: 'email', type: 'text' }, { name: 'age', type: 'number' }] },
+    ]);
+  });
+
+  it('makes custom blocks and wires their inputs by name', () => {
+    const { project } = guests();
+    const changed = applyChanges(project, {
+      ...none,
+      // The call comes first, as a reply might put it.
+      addBlocks: [
+        { id: 'call', type: 'custom.call', settings: s({ block: 'def', p_who: 'Ada' }) },
+        { id: 'def', type: 'custom.define', settings: s({ name: 'Greet', inputs: 'who:text', result: 'text' }) },
+        { id: 'back', type: 'custom.return', settings: [] },
+        { id: 'say', type: 'action.toast', settings: [] },
+      ],
+      addWires: [
+        { from: 'def', fromPin: 'next', to: 'back', toPin: 'in' },
+        { from: 'def', fromPin: 'p_who', to: 'back', toPin: 'value' },
+        { from: 'call', fromPin: 'next', to: 'say', toPin: 'in' },
+        { from: 'call', fromPin: 'result', to: 'say', toPin: 'message' },
+      ],
+    });
+    expect(changed.skipped).toBe(0);
+    const outline = describeProject(changed.project);
+    const call = outline.blocks.find((b) => b.type === 'custom.call')!;
+    const define = outline.blocks.find((b) => b.type === 'custom.define')!;
+    expect(call.settings).toEqual(expect.arrayContaining(s({ block: define.id, p_who: 'Ada' })));
+    expect(call.settings).toHaveLength(2);
+    expect(define.settings).toContainEqual({ key: 'inputs', value: 'who:text' });
+    expect(outline.wires.map((w) => w.fromPin)).toContain('p_who');
+
+    // A new input on the definition reaches the call in the same set of changes.
+    const more = applyChanges(changed.project, {
+      ...none,
+      changeBlocks: [{ id: define.id, settings: s({ inputs: 'who:text, how:text' }) }],
+      addBlocks: [{ id: 't', type: 'data.getVariable', settings: s({ variable: 'guests' }) }],
+      addWires: [{ from: define.id, fromPin: 'p_how', to: call.id, toPin: 'p_how' }],
+    });
+    expect(more.skipped).toBe(0);
   });
 
   it('can put a step into a chain', () => {

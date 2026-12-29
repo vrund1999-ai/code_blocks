@@ -2,10 +2,12 @@
 // back. A model wrote it, so anything that doesn't fit is left out and
 // counted, and the result passes the same check as a project file.
 
-import type { AppSpec, SpecElement, SpecSetting } from '@code-blocks/engine/appSpec';
+import type { AppSpec, SpecColumn, SpecElement, SpecSetting, SpecTable } from '@code-blocks/engine/appSpec';
 import { coerceTo, isRecord } from '@code-blocks/engine/convert';
+import { blockParams, callConfig, PARAM_TYPES, type BlockParam } from '@code-blocks/engine/nodes/custom';
 import { canConnect, defaultConfig, findPin, getNodeDef, inputPins, outputPins } from '@code-blocks/engine/registry';
 import { parseProject } from '@code-blocks/engine/project';
+import { COLUMN_TYPES, ROW_ID, type DataTable } from '@code-blocks/engine/tables';
 import { DEFAULT_SIZE, tidyGraph } from '../logic/tidy';
 import { ELEMENT_DEFS } from './elements';
 import { defaultInitial, makeElement, makeProject, makeScreen, newId, nextName } from './factory';
@@ -38,21 +40,53 @@ export interface Refs {
   element(id: string): string | undefined;
   variable(name: string): string | undefined;
   screen(name: string): string | undefined;
+  table(name: string): string | undefined;
+  /** A *Define block*, by the id the spec gives it. */
+  define(id: string): GraphNode | undefined;
 }
 
 export const findVariable = (project: Project, name: string) =>
   project.variables.find((v) => v.name.toLowerCase() === name.trim().toLowerCase());
 
-export const refsTo = (project: Project, elements: Map<string, UIElement>): Refs => ({
+export const findTable = (project: Project, name: string) =>
+  project.tables.find((t) => t.name.trim().toLowerCase() === name.trim().toLowerCase());
+
+export const refsTo = (project: Project, elements: Map<string, UIElement>, nodes: Map<string, GraphNode>): Refs => ({
   element: (id) => elements.get(id)?.id,
   variable: (name) => findVariable(project, name.replace(/^@/, ''))?.id,
   screen: (name) => project.screens.find((s) => s.name.toLowerCase() === name.trim().toLowerCase())?.id,
+  table: (name) => findTable(project, name)?.id,
+  define: (id) => (nodes.get(id)?.type === 'custom.define' ? nodes.get(id) : undefined),
 });
+
+/** Adds a column, unless its name can't be used. Returns whether it did. */
+export function addColumn(table: DataTable, { name, type }: SpecColumn): boolean {
+  const wanted = name.trim().toLowerCase();
+  if (!wanted || wanted === ROW_ID || !COLUMN_TYPES.includes(type)) return false;
+  if (table.columns.some((c) => c.name.trim().toLowerCase() === wanted)) return false;
+  table.columns.push({ id: newId(), name: name.trim(), type });
+  return true;
+}
+
+/** Adds a spec's table to the project. Returns it and how many columns didn't fit. */
+export function addTable(project: Project, spec: SpecTable): { table: DataTable; skipped: number } {
+  const name = nextName(project.tables.map((t) => t.name), spec.name.trim() || 'My table');
+  const table: DataTable = { id: newId(), name, columns: [] };
+  // Seeing the rows is the default, left out of the file.
+  if (spec.visitors !== 'read') table.visitors = spec.visitors;
+  const skipped = spec.columns.filter((c) => !addColumn(table, c)).length;
+  project.tables.push(table);
+  return { table, skipped };
+}
 
 type Fields = { id: string; name: string }[];
 
-/** A pin as the spec names it ("f_name" for a "Make record" field), as the block has it. */
+/** A pin as the spec names it ("f_name" for a "Make record" field, "p_name" for a custom block's input), as the block has it. */
 export function pinId(node: GraphNode, pin: string): string {
+  if (node.type.startsWith('custom.')) {
+    const param = blockParams(node.config).find((p) => `p_${p.name}` === pin);
+    if (param) return `p_${param.id}`;
+  }
   const fields = getNodeDef(node.type)?.configFields.find((f) => f.type === 'fields');
   const field = fields && ((node.config[fields.key] ?? []) as Fields).find((f) => `f_${f.name}` === pin);
   return field ? `f_${field.id}` : pin;
@@ -64,6 +98,13 @@ export function applyBlockSettings(node: GraphNode, list: SpecSetting[], refs: R
   const config = node.config;
   let skipped = 0;
   const settings = new Map(list.map((s) => [s.key, s.value]));
+  const called = settings.get('block');
+  if (node.type === 'custom.call' && called !== undefined) {
+    settings.delete('block');
+    const define = refs.define(called);
+    if (define) Object.assign(config, callConfig(define.id, define.config));
+    else skipped++;
+  }
   for (const f of def.configFields) {
     const value = settings.get(f.key);
     if (value === undefined) continue;
@@ -72,6 +113,19 @@ export function applyBlockSettings(node: GraphNode, list: SpecSetting[], refs: R
     if (f.type === 'element') real = refs.element(value);
     else if (f.type === 'variable') real = refs.variable(value);
     else if (f.type === 'screen') real = refs.screen(value);
+    else if (f.type === 'table') real = refs.table(value);
+    else if (f.type === 'params') {
+      // "price:number, size:text". An input that stays keeps its id, and so its wires.
+      const old = blockParams(config);
+      const params: BlockParam[] = [];
+      for (const part of value.split(',').map((p) => p.trim()).filter(Boolean)) {
+        const [name, kind = 'text'] = part.split(':').map((x) => x.trim());
+        const type = PARAM_TYPES.find((t) => t.value === kind.toLowerCase())?.value;
+        if (name && type) params.push({ id: old.find((p) => p.name === name)?.id ?? newId(), name, type });
+        else skipped++;
+      }
+      real = params;
+    }
     else if (f.type === 'select') real = f.options?.find((o) => o.value === value)?.value;
     else if (f.type === 'number') real = typed(value, 0);
     else if (f.type === 'boolean') real = yes(value);
@@ -94,6 +148,12 @@ export function applyBlockSettings(node: GraphNode, list: SpecSetting[], refs: R
     else config[id] = real;
   }
   return skipped;
+}
+
+/** Definitions first and calls last, as a call takes its inputs from its definition. */
+export function inDefiningOrder<T extends { type: string }>(blocks: T[]): T[] {
+  const rank = (b: T) => (b.type === 'custom.define' ? 0 : b.type === 'custom.call' ? 2 : 1);
+  return [...blocks].sort((a, b) => rank(a) - rank(b));
 }
 
 /** Adds a spec's wire between two blocks. False when it doesn't fit. */
@@ -144,6 +204,8 @@ export function buildProject(spec: AppSpec): { project: Project; skipped: number
     project.variables.push({ id: newId(), name, type: v.type, initial: initialValue(v.type, v.initial) });
   }
 
+  for (const t of spec.tables) skipped += addTable(project, t).skipped;
+
   // Elements, screen by screen. The spec's ids lead to the real ones.
   const elements = new Map<string, UIElement>();
   const names = new Set<string>();
@@ -155,9 +217,9 @@ export function buildProject(spec: AppSpec): { project: Project; skipped: number
   }
 
   // Blocks, then the wires between them.
-  const refs = refsTo(project, elements);
   const nodes = new Map<string, GraphNode>();
-  for (const b of spec.blocks) {
+  const refs = refsTo(project, elements, nodes);
+  for (const b of inDefiningOrder(spec.blocks)) {
     const def = getNodeDef(b.type);
     if (!def) {
       skipped++;

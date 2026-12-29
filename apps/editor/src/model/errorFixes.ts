@@ -2,7 +2,6 @@
 // left empty, or a block in a place it can't work, which need no AI to put
 // right. The rest can be described to "Change this app".
 
-import { describable } from '@code-blocks/engine/appSpec';
 import { getNodeDef } from '@code-blocks/engine/registry';
 import type { ConfigField } from '@code-blocks/engine/types';
 import { ELEMENT_DEFS } from './elements';
@@ -126,13 +125,10 @@ export function errorFixes(project: Project, nodeId: string): Fix[] {
   return def.configFields.flatMap((field) => pickFixes(project, node, field));
 }
 
-/**
- * What to ask "Change this app" about a problem, or null for blocks it isn't
- * offered (tables, the server, web requests and custom blocks).
- */
+/** What to ask "Change this app" about a problem, or null when there's no such block. */
 export function fixRequest(project: Project, nodeId: string, problem: string): string | null {
   const node = project.graph.nodes.find((n) => n.id === nodeId);
   const def = node && getNodeDef(node.type);
-  if (!node || !def || !describable(def)) return null;
+  if (!node || !def) return null;
   return `Fix the “${describeBlock(node, makeNameLookup(project))}” block (id ${nodeId}). It shows this problem: ${problem}`;
 }

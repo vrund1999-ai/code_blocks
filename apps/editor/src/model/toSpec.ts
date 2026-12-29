@@ -1,7 +1,8 @@
 // The open project written the way the model reads it, for "Change this app".
 // Ids are the project's own, so the edits that come back point at real things.
 
-import { describable, type AppSpec, type SpecElement, type SpecSetting } from '@code-blocks/engine/appSpec';
+import { isPrivateSetting, type AppSpec, type SpecElement, type SpecSetting } from '@code-blocks/engine/appSpec';
+import { blockParams } from '@code-blocks/engine/nodes/custom';
 import { getNodeDef } from '@code-blocks/engine/registry';
 import { ELEMENT_DEFS } from './elements';
 import type { GraphNode, Project, UIElement } from './types';
@@ -34,8 +35,12 @@ export function describeProject(project: Project): AppSpec {
     return { name: s.name, elements: [...elements] };
   });
 
-  /** A "Make record" field's pin by the field's name. */
+  /** A "Make record" field's pin, or a custom block's input, by its name. */
   const pinName = (node: GraphNode, pin: string) => {
+    if (node.type.startsWith('custom.')) {
+      const param = blockParams(node.config).find((p) => `p_${p.id}` === pin);
+      if (param) return `p_${param.name}`;
+    }
     const fields = getNodeDef(node.type)?.configFields.find((f) => f.type === 'fields');
     const field = fields && ((node.config[fields.key] ?? []) as { id: string; name: string }[]).find((f) => `f_${f.id}` === pin);
     return field ? `f_${field.name}` : pin;
@@ -44,11 +49,16 @@ export function describeProject(project: Project): AppSpec {
   const blocks = project.graph.nodes.map((n) => {
     const def = getNodeDef(n.type);
     const settings: SpecSetting[] = [];
-    if (def && describable(def)) {
+    if (def) {
       for (const [key, value] of Object.entries(n.config)) {
         const field = def.configFields.find((f) => f.key === key);
-        if (value === undefined || value === '') continue;
-        if (field?.type === 'variable') settings.push({ key, value: variableName(value) });
+        if (value === undefined || value === '' || isPrivateSetting(n.type, key)) continue;
+        // A call's name, inputs and result are copies of its definition's.
+        if (n.type === 'custom.call' && ['name', 'inputs', 'result'].includes(key)) continue;
+        if (field?.type === 'table') settings.push({ key, value: project.tables.find((t) => t.id === value)?.name ?? '' });
+        else if (field?.type === 'params') {
+          settings.push({ key, value: blockParams(n.config).map((p) => `${p.name}:${p.type}`).join(', ') });
+        } else if (field?.type === 'variable') settings.push({ key, value: variableName(value) });
         else if (field?.type === 'screen') settings.push({ key, value: project.screens.find((s) => s.id === value)?.name ?? '' });
         else if (field?.type === 'fields') settings.push({ key, value: (value as { name: string }[]).map((f) => f.name).join(', ') });
         else settings.push({ key: pinName(n, key), value: text(value) });
@@ -68,6 +78,11 @@ export function describeProject(project: Project): AppSpec {
     name: project.name,
     screens,
     variables: project.variables.map((v) => ({ name: v.name, type: v.type, initial: text(JSON.stringify(v.initial)) })),
+    tables: project.tables.map((t) => ({
+      name: t.name,
+      visitors: t.visitors ?? 'read',
+      columns: t.columns.map((c) => ({ name: c.name, type: c.type })),
+    })),
     blocks,
     wires,
   };

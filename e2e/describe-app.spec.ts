@@ -15,6 +15,7 @@ const app_ = {
     },
   ],
   variables: [],
+  tables: [],
   blocks: [
     { id: 'click', type: 'event.click', settings: [{ key: 'element', value: 'go' }] },
     { id: 'say', type: 'action.setText', settings: [{ key: 'element', value: 'out' }, { key: 'text', value: 'Hooray!' }] },
@@ -30,6 +31,8 @@ const noChanges = {
   removeElements: [],
   moveElements: [],
   addVariables: [],
+  addTables: [],
+  addColumns: [],
   addBlocks: [],
   changeBlocks: [],
   removeBlocks: [],
@@ -84,6 +87,83 @@ test('a description opens as a new project that runs', async ({ app, page, conso
   await expect(again.getByRole('alert')).toContainText('won’t build that app');
   await expect(app.projectName).toHaveValue('Cheer');
   allowFailedRequestErrors(consoleErrors);
+});
+
+test('a change can bring a table and the blocks that use it', async ({ app, page }) => {
+  await page.route('**/api/generate', (route) => route.fulfill({ json: { available: true, remaining: 3 } }));
+  await page.route('**/api/generate/change', (route) =>
+    route.fulfill({
+      json: {
+        remaining: 2,
+        changes: {
+          ...noChanges,
+          summary: 'Visits are now saved.',
+          addTables: [{ name: 'Visits', visitors: 'add', columns: [{ name: 'who', type: 'text' }] }],
+          addBlocks: [{ id: 'save', type: 'table.add', settings: [{ key: 'table', value: 'Visits' }] }],
+        },
+      },
+    }),
+  );
+
+  await expect(app.runButton).toBeVisible();
+  await page.getByRole('button', { name: /Projects/ }).click();
+  await page.getByRole('button', { name: /Change this app/ }).click();
+  const dialog = page.getByRole('dialog', { name: /Change this app/ });
+  await dialog.getByRole('textbox', { name: 'What should change?' }).fill('Save each visit');
+  await dialog.getByRole('button', { name: 'Suggest changes' }).click();
+  await expect(dialog.getByRole('list', { name: 'Changes' })).toContainText('Adds the table “Visits” (visitors can only add rows)');
+  await dialog.getByRole('button', { name: 'Apply changes' }).click();
+
+  await app.tab('Logic');
+  await expect(page.locator('.block').filter({ hasText: 'Add row' })).toContainText('Visits');
+});
+
+test('a described app with a table saves rows and shows them', async ({ app, page }) => {
+  const set = (settings: Record<string, string>) => Object.entries(settings).map(([key, value]) => ({ key, value }));
+  await standIn(page, {
+    status: 200,
+    body: {
+      remaining: 2,
+      app: {
+        name: 'Guest book',
+        screens: [
+          {
+            name: 'Home',
+            elements: [
+              { id: 'sign', type: 'button', parent: '', name: 'Sign button', settings: set({ label: 'Sign' }) },
+              { id: 'list', type: 'list', parent: '', name: 'Entries', settings: set({ items: '@entries' }) },
+              { id: 'who', type: 'text', parent: 'list', name: 'Who', settings: set({ text: 'item:name' }) },
+            ],
+          },
+        ],
+        variables: [{ name: 'entries', type: 'list', initial: '[]' }],
+        tables: [{ name: 'Guests', visitors: 'read-add', columns: [{ name: 'name', type: 'text' }] }],
+        blocks: [
+          { id: 'click', type: 'event.click', settings: set({ element: 'sign' }) },
+          { id: 'rec', type: 'data.makeRecord', settings: set({ fields: 'name', f_name: 'Ada' }) },
+          { id: 'save', type: 'table.add', settings: set({ table: 'Guests' }) },
+          { id: 'load', type: 'table.query', settings: set({ table: 'Guests' }) },
+          { id: 'show', type: 'action.setVariable', settings: set({ variable: 'entries' }) },
+        ],
+        wires: [
+          { from: 'click', fromPin: 'next', to: 'save', toPin: 'in' },
+          { from: 'rec', fromPin: 'value', to: 'save', toPin: 'values' },
+          { from: 'save', fromPin: 'next', to: 'load', toPin: 'in' },
+          { from: 'load', fromPin: 'next', to: 'show', toPin: 'in' },
+          { from: 'load', fromPin: 'rows', to: 'show', toPin: 'value' },
+        ],
+      },
+    },
+  });
+
+  const dialog = await open(page);
+  await dialog.getByRole('textbox', { name: 'What should your app do?' }).fill('A guest book');
+  await dialog.getByRole('button', { name: 'Build it' }).click();
+  await expect(app.projectName).toHaveValue('Guest book');
+  await app.waitForSave();
+  await app.run();
+  await app.designCanvas.getByRole('button', { name: 'Sign' }).click();
+  await expect(app.designCanvas.getByText('Ada')).toBeVisible();
 });
 
 test('changes to the open app are shown first, then made as one undo step', async ({ app, page }) => {
