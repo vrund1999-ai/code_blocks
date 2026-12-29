@@ -23,6 +23,7 @@ import { VersionHistory } from './VersionHistory';
 import type { Project } from '../model/types';
 import { focusBlock } from '../logic/focus';
 import { openTutorial } from './Tutorial';
+import { useFitToolbar } from './useFitToolbar';
 
 /** Opens a project; `replace` saves it over the account's copy, for imported files. */
 function openProject(p: Project, replace = false) {
@@ -279,6 +280,7 @@ export function Toolbar() {
   const [history, setHistory] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const barRef = useFitToolbar();
 
   // Escape or a click elsewhere closes the projects menu; Escape puts the keyboard back on its button.
   useEffect(() => {
@@ -307,7 +309,7 @@ export function Toolbar() {
   };
 
   return (
-    <header className="toolbar">
+    <header className="toolbar" ref={barRef}>
       <h1 className="brand">
         <span className="logo" aria-hidden>
           ◆

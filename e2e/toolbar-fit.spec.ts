@@ -35,6 +35,22 @@ test('every toolbar button is whole and on screen, down to tablet width', async 
   }
 });
 
+test('it fits with wider lettering too, as some systems’ fonts are', async ({ app, page }) => {
+  await expect(app.runButton).toBeVisible();
+  await page.addStyleTag({ content: '.toolbar, .toolbar button { letter-spacing: 1.5px; }' });
+  await expectAllToFit(page);
+});
+
+test('words come back when there is room again', async ({ app, page }) => {
+  await expect(app.runButton).toBeVisible();
+  const label = page.locator('.toolbar .tab .tool-label').first();
+  const width = async () => (await label.boundingBox())!.width;
+  await page.setViewportSize({ width: 800, height: 800 });
+  await expect.poll(width).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await expect.poll(width).toBeGreaterThan(20);
+});
+
 test.describe('signed in', () => {
   test.use({ signedIn: true });
 

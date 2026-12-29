@@ -85,82 +85,48 @@ textarea {
   white-space: nowrap;
 }
 /*
- * In narrower windows the less needed words go, a step at a time, leaving the
- * icons (UX-17). They're hidden only from view, so buttons keep their names.
+ * When the toolbar runs out of room, the less needed words go, a step at a time,
+ * leaving the icons (useFitToolbar.ts). They're hidden only from view, so
+ * buttons keep their names.
  */
-@media (max-width: 1440px) {
-  .toolbar .brand-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+.toolbar[data-compact~='1'] .brand-name,
+.toolbar[data-compact~='2'] > .btn .tool-label,
+.toolbar[data-compact~='3'] .server-label,
+.toolbar[data-compact~='3'] .publish-label,
+.toolbar[data-compact~='3'] .account-email,
+.toolbar[data-compact~='4'] .tool-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-@media (max-width: 1280px) {
-  .toolbar > .btn .tool-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+.toolbar[data-compact~='4'] .tab {
+  padding: 6px 10px;
 }
-@media (max-width: 1180px) {
-  .toolbar > .menu-anchor:last-child {
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .toolbar .account-email,
-  .toolbar .server-label,
-  .toolbar .publish-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+.toolbar[data-compact~='4'] > .error-pill {
+  flex-shrink: 0;
+  min-width: 0;
 }
-@media (max-width: 1024px) {
-  .toolbar > .error-pill {
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .toolbar .tool-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .toolbar .tab {
-    padding: 6px 10px;
-  }
-  .toolbar .project-name {
-    width: 120px;
-  }
+.toolbar[data-compact~='4'] > .project-name {
+  width: 120px;
 }
-@media (max-width: 860px) {
-  .toolbar {
-    gap: 4px;
-    padding: 8px 6px;
-  }
-  .toolbar > .btn,
-  .toolbar > .menu-anchor > .btn {
-    padding: 6px 8px;
-  }
-  .toolbar .brand {
-    margin: 0;
-  }
-  .toolbar .tabs {
-    margin-left: 0;
-  }
-  .toolbar .tab {
-    padding: 6px 8px;
-  }
-  .toolbar > .project-name {
-    min-width: 60px;
-  }
+.toolbar[data-compact~='5'] {
+  gap: 4px;
+  padding: 8px 6px;
+}
+.toolbar[data-compact~='5'] > .btn,
+.toolbar[data-compact~='5'] > .menu-anchor > .btn,
+.toolbar[data-compact~='5'] .tab {
+  padding: 6px 8px;
+}
+.toolbar[data-compact~='5'] .brand,
+.toolbar[data-compact~='5'] .tabs {
+  margin: 0;
+}
+.toolbar[data-compact~='5'] > .project-name {
+  min-width: 60px;
+  width: 60px;
 }
 /* One clear ring for whatever the keyboard is on. */
 :focus-visible {
@@ -2335,15 +2301,6 @@ textarea.field-input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-/* On a narrow toolbar, the email gives up room before anything is cut off. */
-.toolbar > .menu-anchor:last-child {
-  flex-shrink: 100;
-  min-width: 90px;
-}
-.toolbar > .menu-anchor:last-child > .account-btn {
-  max-width: 100%;
-  overflow: hidden;
 }
 .account-email {
   min-width: 0;
