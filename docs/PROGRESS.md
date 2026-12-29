@@ -431,7 +431,7 @@ Themes included:
 | UX-7 | Auto-arrange graph | ✅ | 2026-11-16 | [#53](https://github.com/vrund1999-ai/code_blocks/pull/53) |
 | UX-8 | "Where is this used?" | ✅ | 2026-11-15 | [#44](https://github.com/vrund1999-ai/code_blocks/pull/44) |
 | UX-9 | Onboarding tutorial | ✅ | 2026-11-16 | [#54](https://github.com/vrund1999-ai/code_blocks/pull/54) |
-| UX-10 | Resizable preview | ✅ | 2026-12-29 |  |
+| UX-10 | Resizable preview | ✅ | 2026-12-29 | [#86](https://github.com/vrund1999-ai/code_blocks/pull/86) |
 | UX-11 | Touch support | ⬜ | | |
 | UX-12 | Projects menu click-outside | ✅ | 2026-11-15 | [#47](https://github.com/vrund1999-ai/code_blocks/pull/47) |
 | UX-13 | Item-linked settings outside a List | ✅ | 2026-12-24 | [#72](https://github.com/vrund1999-ai/code_blocks/pull/72) |
