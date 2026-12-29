@@ -87,8 +87,8 @@ export function ServerMenu() {
 
   return (
     <div className="menu-anchor" ref={ref}>
-      <button className="btn" onClick={() => setOpen(!open)} aria-expanded={open}>
-        ☁ Server {badge}
+      <button className="btn" onClick={() => setOpen(!open)} aria-expanded={open} title="Server">
+        ☁ <span className="tool-label server-label">Server</span> {badge}
       </button>
       {open && (
         <div className="menu server-menu" role="dialog" aria-label="Server">

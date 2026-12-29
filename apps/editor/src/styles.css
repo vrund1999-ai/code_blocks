@@ -67,6 +67,7 @@ textarea {
 .toolbar > .error-pill {
   flex-shrink: 1;
   min-width: 120px;
+  max-width: 250px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -82,6 +83,50 @@ textarea {
   font-size: 16px;
   margin: 0 6px 0 0;
   white-space: nowrap;
+}
+/*
+ * When the toolbar runs out of room, the less needed words go, a step at a time,
+ * leaving the icons (useFitToolbar.ts). They're hidden only from view, so
+ * buttons keep their names.
+ */
+.toolbar[data-compact~='1'] .brand-name,
+.toolbar[data-compact~='2'] > .btn .tool-label,
+.toolbar[data-compact~='3'] .server-label,
+.toolbar[data-compact~='3'] .publish-label,
+.toolbar[data-compact~='3'] .account-email,
+.toolbar[data-compact~='4'] .tool-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.toolbar[data-compact~='4'] .tab {
+  padding: 6px 10px;
+}
+.toolbar[data-compact~='4'] > .error-pill {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.toolbar[data-compact~='4'] > .project-name {
+  width: 120px;
+}
+.toolbar[data-compact~='5'] {
+  gap: 4px;
+  padding: 8px 6px;
+}
+.toolbar[data-compact~='5'] > .btn,
+.toolbar[data-compact~='5'] > .menu-anchor > .btn,
+.toolbar[data-compact~='5'] .tab {
+  padding: 6px 8px;
+}
+.toolbar[data-compact~='5'] .brand,
+.toolbar[data-compact~='5'] .tabs {
+  margin: 0;
+}
+.toolbar[data-compact~='5'] > .project-name {
+  min-width: 60px;
+  width: 60px;
 }
 /* One clear ring for whatever the keyboard is on. */
 :focus-visible {
@@ -2256,15 +2301,6 @@ textarea.field-input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-/* On a narrow toolbar, the email gives up room before anything is cut off. */
-.toolbar > .menu-anchor:last-child {
-  flex-shrink: 100;
-  min-width: 44px;
-}
-.toolbar > .menu-anchor:last-child > .account-btn {
-  max-width: 100%;
-  overflow: hidden;
 }
 .account-email {
   min-width: 0;

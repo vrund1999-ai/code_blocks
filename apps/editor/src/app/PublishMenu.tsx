@@ -157,8 +157,8 @@ export function PublishMenu() {
 
   return (
     <div className="menu-anchor" ref={ref}>
-      <button className="btn" onClick={() => setOpen(!open)} aria-expanded={open}>
-        🔗 Publish{' '}
+      <button className="btn" onClick={() => setOpen(!open)} aria-expanded={open} title="Publish">
+        🔗 <span className="tool-label publish-label">Publish</span>{' '}
         {published && <span className={`server-badge ${outdated ? 'outdated' : 'live'}`}>{outdated ? '● Changes not published' : '● Live'}</span>}
       </button>
       {open && (
