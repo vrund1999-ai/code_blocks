@@ -17,7 +17,7 @@ test('add a link, a divider and a spacer and change their settings', async ({ ap
   await expect(link).not.toHaveAttribute('href');
 
   await app.paletteItem('Divider').click();
-  const divider = canvas.getByRole('separator');
+  const divider = canvas.locator('.el-divider');
   await expect(divider).toBeVisible();
   await app.inspectorField('Thickness').locator('input').fill('4');
   await expect.poll(async () => (await divider.boundingBox())?.height).toBe(4);
@@ -59,7 +59,7 @@ test('links open safe addresses in a new tab while running, and Set text changes
   await expect(sneaky).not.toHaveAttribute('href');
   await expect(canvas.getByRole('link')).toHaveCount(2);
 
-  await expect(canvas.getByRole('separator')).toBeVisible();
+  await expect(canvas.locator('.el-divider')).toBeVisible();
   await expect.poll(async () => (await canvas.locator('.el-spacer').boundingBox())?.height).toBe(30);
 
   await canvas.getByRole('button', { name: 'Rename' }).click();

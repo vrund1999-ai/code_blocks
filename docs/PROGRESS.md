@@ -431,13 +431,14 @@ Themes included:
 | UX-7 | Auto-arrange graph | ✅ | 2026-11-16 | [#53](https://github.com/vrund1999-ai/code_blocks/pull/53) |
 | UX-8 | "Where is this used?" | ✅ | 2026-11-15 | [#44](https://github.com/vrund1999-ai/code_blocks/pull/44) |
 | UX-9 | Onboarding tutorial | ✅ | 2026-11-16 | [#54](https://github.com/vrund1999-ai/code_blocks/pull/54) |
-| UX-10 | Resizable preview | ⬜ | | |
+| UX-10 | Resizable preview | ✅ | 2026-12-29 |  |
 | UX-11 | Touch support | ⬜ | | |
 | UX-12 | Projects menu click-outside | ✅ | 2026-11-15 | [#47](https://github.com/vrund1999-ai/code_blocks/pull/47) |
 | UX-13 | Item-linked settings outside a List | ✅ | 2026-12-24 | [#72](https://github.com/vrund1999-ai/code_blocks/pull/72) |
 | UX-14 | Drag to reorder in the layers panel | ✅ | 2026-12-28 | [#78](https://github.com/vrund1999-ai/code_blocks/pull/78) |
 | UX-15 | Box selection and shared settings for several elements | ✅ | 2026-12-28 | [#79](https://github.com/vrund1999-ai/code_blocks/pull/79) |
 | UX-16 | Copy, paste and colours for graph comments and groups | ⬜ | | |
+| UX-17 | Toolbar fits narrower windows | ⬜ | | |
 
 ### 4. UI elements and styling
 | ID | Item | Status | Completed | PR |
@@ -512,4 +513,4 @@ Themes included:
 
 ---
 
-**Totals:** 73 / 90 done · 0 in progress
+**Totals:** 74 / 91 done · 0 in progress
