@@ -2645,6 +2645,74 @@ a.icon-btn {
   border-color: var(--border);
   background: #fff;
 }
+/* Colours of comments and groups (UX-16). */
+:root {
+  --note-yellow: #f0c419;
+  --note-blue: #4dabf7;
+  --note-green: #51cf66;
+  --note-pink: #f783ac;
+  --note-purple: #9775fa;
+  --note-grey: #adb5bd;
+}
+.note-yellow {
+  --note: var(--note-yellow);
+}
+.note-blue {
+  --note: var(--note-blue);
+}
+.note-green {
+  --note: var(--note-green);
+}
+.note-pink {
+  --note: var(--note-pink);
+}
+.note-purple {
+  --note: var(--note-purple);
+}
+.note-grey {
+  --note: var(--note-grey);
+}
+.graph-note {
+  background: color-mix(in srgb, var(--note) 32%, #fff);
+  border-color: var(--note);
+}
+.graph-frame {
+  background: color-mix(in srgb, var(--note) 14%, transparent);
+  border-color: var(--note);
+}
+/* Two short rows, to fit a narrow canvas. */
+.note-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+.note-tools [role='group'] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.note-tools .btn {
+  padding: 2px 6px;
+  font-size: 11px;
+}
+.swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px var(--border);
+  background: var(--note);
+}
+.swatch[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--text);
+}
 .react-flow__node-frame .react-flow__resize-control {
   pointer-events: all;
 }

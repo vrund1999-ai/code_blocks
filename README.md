@@ -81,7 +81,7 @@ On a first visit, a short **tutorial** walks through building an app with a butt
   - Set a Box's *Arrange items* to **In a grid** to lay its items out in equal columns, or set a List's *Cards per row* to show its cards side by side, like a gallery.
 - **⚡ Logic tab:** a node graph.
   - ✨ *Tidy up* lines every block up neatly, left to right; Undo puts them back.
-  - 💬 *Comment* adds a sticky note, and ▢ *Group* draws a named frame (around the selected blocks, if any). Moving a frame by its title strip moves what's inside it, and removing it keeps the blocks. Comments aren't part of a published or deployed app.
+  - 💬 *Comment* adds a sticky note, and ▢ *Group* draws a named frame (around the selected blocks, if any). Moving a frame by its title strip moves what's inside it, and removing it keeps the blocks. Click one to give it a colour or change its size. They're copied, cut, pasted and duplicated like blocks, and a group takes what's inside it. Comments aren't part of a published or deployed app.
   - **My blocks:** add a *Define block*, name it, list its inputs and wire its steps below it; *Give back* ends it with a result. It then appears under *My blocks*, to use as often as you like. Each use has its own inputs and result.
   - **When…** blocks start things, for example *When button clicked*, *When key pressed*, *When list item clicked* or *When mouse over*.
   - White arrows decide what happens next: **Do…** blocks, and **Decide & repeat** blocks such as *If*, *Repeat* and *For each*.

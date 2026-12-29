@@ -437,7 +437,7 @@ Themes included:
 | UX-13 | Item-linked settings outside a List | ✅ | 2026-12-24 | [#72](https://github.com/vrund1999-ai/code_blocks/pull/72) |
 | UX-14 | Drag to reorder in the layers panel | ✅ | 2026-12-28 | [#78](https://github.com/vrund1999-ai/code_blocks/pull/78) |
 | UX-15 | Box selection and shared settings for several elements | ✅ | 2026-12-28 | [#79](https://github.com/vrund1999-ai/code_blocks/pull/79) |
-| UX-16 | Copy, paste and colours for graph comments and groups | ⬜ | | |
+| UX-16 | Copy, paste and colours for graph comments and groups | ✅ | 2026-12-29 | [#94](https://github.com/vrund1999-ai/code_blocks/pull/94) |
 | UX-17 | Toolbar fits narrower windows | ✅ | 2026-12-29 | [#87](https://github.com/vrund1999-ai/code_blocks/pull/87) |
 | UX-18 | Save status readable in a full toolbar | ✅ | 2026-12-29 | [#89](https://github.com/vrund1999-ai/code_blocks/pull/89) |
 
@@ -514,4 +514,4 @@ Themes included:
 
 ---
 
-**Totals:** 77 / 92 done · 0 in progress
+**Totals:** 78 / 92 done · 0 in progress

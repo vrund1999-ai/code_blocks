@@ -5,6 +5,7 @@
 // zod/mini, the smaller build: this check is part of every published app.
 import * as z from 'zod/mini';
 import { syncCalls } from './nodes/custom';
+import { NOTE_COLORS } from './graph';
 import type { ElementType, LogicGraph, ValueType } from './graph';
 import { COLUMN_TYPES, VISITOR_ACCESS, type DataTable } from './tables';
 
@@ -228,6 +229,7 @@ const noteSchema = z.object({
   width: z.number(),
   height: z.number(),
   text: z._default(z.string(), ''),
+  color: z.optional(z.enum(NOTE_COLORS)),
 });
 
 /** Ids that appear more than once, with a message for the first one. */

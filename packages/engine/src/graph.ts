@@ -51,7 +51,12 @@ export interface GraphNote {
   height: number;
   /** A note's words, or a frame's title. */
   text: string;
+  /** Left out: a note is yellow and a frame grey. */
+  color?: NoteColor;
 }
+
+export const NOTE_COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'grey'] as const;
+export type NoteColor = (typeof NOTE_COLORS)[number];
 
 export interface LogicGraph {
   nodes: GraphNode[];

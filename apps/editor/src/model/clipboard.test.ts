@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cloneElements, cloneNodes, copyName } from './clipboard';
+import { cloneElements, cloneNodes, copyName, pasteOffset, withContents } from './clipboard';
 import { makeElement, makeProject } from './factory';
 import { useProjectStore } from './projectStore';
 import { findInProject } from './tree';
@@ -214,5 +214,26 @@ describe('copy and paste in the store', () => {
     expect(store().paste()).toEqual([]); // a new project opens on the Design tab
     store().setTab('logic');
     expect(store().paste()).toHaveLength(1);
+  });
+});
+
+describe('copying comments and groups', () => {
+  const frame = { id: 'f', kind: 'frame' as const, position: { x: 0, y: 0 }, width: 400, height: 200, text: 'Set up' };
+  const inside = { id: 'n', kind: 'note' as const, position: { x: 20, y: 60 }, width: 120, height: 70, text: 'why' };
+  const outside = { ...inside, id: 'o', position: { x: 900, y: 0 } };
+  const block = (id: string, x: number) => ({ id, type: 'action.toast', position: { x, y: 60 }, config: {} });
+  const project = makeProject();
+  project.graph = { nodes: [block('in', 160), block('out', 700)], edges: [], notes: [frame, inside, outside] };
+  const size = () => ({ width: 200, height: 100 });
+  const ids = (found: ReturnType<typeof withContents>) => [...found.nodes, ...found.notes].map((n) => n.id);
+
+  it('takes what is inside a chosen group, and nothing else', () => {
+    expect(ids(withContents(project, ['f'], size))).toEqual(['in', 'f', 'n']);
+    expect(ids(withContents(project, ['n'], size))).toEqual(['n']);
+  });
+
+  it('puts a pasted group below the one copied', () => {
+    expect(pasteOffset([frame], 2)).toEqual({ x: 0, y: 480 });
+    expect(pasteOffset([inside], 2)).toEqual({ x: 80, y: 80 });
   });
 });

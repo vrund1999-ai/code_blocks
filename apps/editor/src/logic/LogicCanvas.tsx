@@ -28,6 +28,7 @@ import { ExplainDialog } from './ExplainDialog';
 import { useFocusStore } from './focus';
 import { openBlockMenu, openCanvasMenu, openNoteMenu, openWireMenu } from './logicMenu';
 import { newComment, NoteNode } from './NoteNode';
+import { measuredSizes } from './sizes';
 import { FRAME_SIZE, frameAround, isInside, NOTE_SIZE, noteRect, tidyWithNotes, type Rect } from './notes';
 import { DEFAULT_SIZE } from './tidy';
 import { ValueEdge } from './ValueEdge';
@@ -89,19 +90,26 @@ export function LogicCanvas() {
     });
   }, [graph.nodes, notes]);
 
+  // Copying a group asks how big each block is.
+  useEffect(() => {
+    for (const n of nodes) if (n.measured?.width && n.measured.height) measuredSizes.set(n.id, { width: n.measured.width, height: n.measured.height });
+  }, [nodes]);
+
   // Reflect selection made elsewhere (Inspector, error "show me" links, paste).
-  // The store only knows about selected blocks; comments stay selected here
-  // unless blocks were picked from somewhere else.
+  const selectedNotes = useProjectStore((s) => s.selectedNotes);
+  const selectNotes = useProjectStore((s) => s.selectNotes);
+  // Comments are only selected on the graph, so leaving it drops them.
+  useEffect(() => () => selectNotes([]), [selectNotes]);
   useEffect(() => {
     const ids = new Set(selection?.kind === 'node' ? (selection.ids ?? [selection.id]) : []);
-    setNodes((ns) => {
-      const elsewhere = ns.some((n) => n.type === 'block' && ids.has(n.id) && !n.selected);
-      return ns.map((n) => {
-        const selected = n.type === 'block' ? ids.has(n.id) : Boolean(n.selected) && !elsewhere;
+    const notesPicked = new Set(selectedNotes);
+    setNodes((ns) =>
+      ns.map((n) => {
+        const selected = n.type === 'block' ? ids.has(n.id) : notesPicked.has(n.id);
         return Boolean(n.selected) === selected ? n : { ...n, selected };
-      });
-    });
-  }, [selection]);
+      }),
+    );
+  }, [selection, selectedNotes]);
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
   const dragging = useRef(false);
@@ -225,6 +233,7 @@ export function LogicCanvas() {
   const add = (note: Omit<GraphNote, 'id' | 'text'>) => {
     select(null);
     const id = addNote({ ...note, text: '' });
+    selectNotes([id]);
     pickNext.current = id;
     newComment.id = id;
   };
@@ -245,12 +254,12 @@ export function LogicCanvas() {
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
-      const next = applyNodeChanges(
-        changes.filter((c) => c.type !== 'remove'),
-        nodesRef.current,
-      );
+      const kept = changes.filter((c) => c.type !== 'remove');
+      const next = applyNodeChanges(kept, nodesRef.current);
       nodesRef.current = next;
-      setNodes(next);
+      // Applied to the newest nodes: `next` can be a render behind, and would
+      // undo a change from the project that is still waiting to be drawn.
+      setNodes((ns) => applyNodeChanges(kept, ns));
       // A selected block moves with the arrow keys (Shift for bigger steps).
       // A drag with the pointer is saved when it ends, in onNodeDragStop.
       if (!dragging.current) {
@@ -265,8 +274,11 @@ export function LogicCanvas() {
       // Several blocks can be selected (Ctrl+click, or Shift+drag a box) to copy or move them together.
       const ids = next.filter((n) => n.type === 'block' && n.selected).map((n) => n.id);
       const current = useProjectStore.getState().selection;
+      // After `select`, which drops the comments.
+      const comments = next.filter((n) => n.type !== 'block' && n.selected).map((n) => n.id);
       if (!ids.length) {
         if (current?.kind === 'node') select(null);
+        selectNotes(comments);
         return;
       }
       const picked = changes.find((c) => c.type === 'select' && c.selected && ids.includes(c.id));
@@ -277,8 +289,9 @@ export function LogicCanvas() {
             ? current.id
             : ids[ids.length - 1];
       select({ kind: 'node', id, ids: ids.length > 1 ? ids : undefined });
+      selectNotes(comments);
     },
-    [select, moveNodes],
+    [select, selectNotes, moveNodes],
   );
 
   const onEdgesChange = useCallback((changes: EdgeChange[]) => {
@@ -462,6 +475,8 @@ export function LogicCanvas() {
           pannable
           zoomable
           nodeColor={(n) => {
+            const note = notes.find((x) => x.id === n.id);
+            if (note?.color) return `var(--note-${note.color})`;
             if (n.type === 'note') return '#ffe066';
             if (n.type === 'frame') return 'rgba(134, 142, 150, 0.2)';
             const gn = graph.nodes.find((x) => x.id === n.id);

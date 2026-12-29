@@ -10,7 +10,12 @@ function clipName(): string {
   const clip = useProjectStore.getState().clipboard;
   if (!clip) return 'nothing';
   if (clip.kind === 'elements') return clip.elements.length === 1 ? `“${clip.elements[0].name}”` : `${clip.elements.length} elements`;
-  return clip.nodes.length === 1 ? 'a block' : `${clip.nodes.length} blocks`;
+  const count = (n: number, one: string, many: string) => (n === 0 ? [] : [n === 1 ? one : `${n} ${many}`]);
+  return [
+    ...count(clip.nodes.length, 'a block', 'blocks'),
+    ...count(clip.notes.filter((n) => n.kind === 'note').length, 'a comment', 'comments'),
+    ...count(clip.notes.filter((n) => n.kind === 'frame').length, 'a group', 'groups'),
+  ].join(' and ');
 }
 
 /** Copies or cuts the selection and says so. False when there is nothing to take. */
