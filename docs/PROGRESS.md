@@ -439,6 +439,7 @@ Themes included:
 | UX-15 | Box selection and shared settings for several elements | ✅ | 2026-12-28 | [#79](https://github.com/vrund1999-ai/code_blocks/pull/79) |
 | UX-16 | Copy, paste and colours for graph comments and groups | ⬜ | | |
 | UX-17 | Toolbar fits narrower windows | ✅ | 2026-12-29 | [#87](https://github.com/vrund1999-ai/code_blocks/pull/87) |
+| UX-18 | Save status readable in a full toolbar | ⬜ | | |
 
 ### 4. UI elements and styling
 | ID | Item | Status | Completed | PR |
@@ -476,7 +477,7 @@ Themes included:
 | --- | --- | --- | --- | --- |
 | RT-1 | Live values on wires | ✅ | 2026-11-12 | [#15](https://github.com/vrund1999-ai/code_blocks/pull/15) |
 | RT-2 | Run log panel | ✅ | 2026-11-12 | [#16](https://github.com/vrund1999-ai/code_blocks/pull/16) |
-| RT-3 | Step-through debugger | ⬜ | | |
+| RT-3 | Step-through debugger | ✅ | 2026-12-29 | [#88](https://github.com/vrund1999-ai/code_blocks/pull/88) |
 | RT-4 | Cancel waits on Stop | ✅ | 2026-11-15 | [#39](https://github.com/vrund1999-ai/code_blocks/pull/39) |
 | RT-5 | Navigation history / Go back | ✅ | 2026-11-15 | [#40](https://github.com/vrund1999-ai/code_blocks/pull/40) |
 | RT-6 | Run details for server workflow runs | ⬜ | | |
@@ -513,4 +514,4 @@ Themes included:
 
 ---
 
-**Totals:** 75 / 91 done · 0 in progress
+**Totals:** 76 / 92 done · 0 in progress

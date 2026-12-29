@@ -109,6 +109,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | UX-15 | Box selection and shared settings for several elements | P3 | Shipped: drag from empty canvas or the screen's background to draw a selection box (Ctrl/⌘ or Shift adds to the selection; a Box or List is picked only when all of it is inside, otherwise the box picks among its elements); Settings shows what the selected elements share and changes it on all of them, marking differing values *Mixed* |
 | UX-16 | Copy, paste and colours for graph comments and groups | P3 | Split from UX-6: copy, cut, paste and duplicate leave notes and frames behind today; resizing them also needs a pointer |
 | UX-17 | Toolbar fits narrower windows | P3 | Shipped: when it runs out of room the toolbar drops words a step at a time (the app's name, then the labels of Export, Import, Server and Publish, then the tabs, account and problem message), keeping icons and the buttons' names for screen readers. Every button fits down to 768 px; narrower phones are part of UX-11 |
+| UX-18 | Save status readable in a full toolbar | P3 | Since UX-17, when the toolbar is tight the save status can shrink to a letter or two (seen at 1280 px while running) instead of counting as something that doesn't fit |
 
 ## 4. UI elements and styling
 | ID | Item | Priority | Notes |
@@ -146,7 +147,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | --- | --- | --- | --- |
 | RT-1 | Show live values on wires while running | P1 | Shipped: each data wire shows the last value read through it, summed up for lists and records, with the whole value on hover; cleared on Stop |
 | RT-2 | Run log panel (which blocks ran, with values) | P2 | Shipped: a Run log under the Logic tab's preview, grouped by event, with each block's inputs and errors; click a line to show its block |
-| RT-3 | Step-through debugger with breakpoints | P3 | |
+| RT-3 | Step-through debugger with breakpoints | P3 | Shipped: pause points are set from a block's menu or Settings, on blocks that are steps (not value blocks). A paused app shows the next block and the variables, with *Step* and *Continue*; other runs wait behind it and timer ticks are skipped. Pause points aren't saved, and server workflows don't pause |
 | RT-4 | Cancel pending *Wait* blocks immediately on Stop | P2 | Shipped: Stop ends each pending wait, and a stopped run ends before its next block, without reporting an error. Before, the blocks after a wait still ran once it finished: their changes to the app were ignored, but a *Fetch from API* after a wait still sent its request. Server workflows already cancelled their waits when stopped |
 | RT-5 | Navigation history and a *Go back* block | P2 | Shipped: a running app remembers the screens it showed (up to 50), and *Go back* returns to the one before, running its *When screen opens* blocks again. On the first screen it does nothing; screens deleted while the app runs are skipped. On the server it stops with a friendly message, like *Go to screen* |
 | RT-6 | Run details for server workflow runs | P3 | The ☁ Server menu lists runs with their errors and messages; also show which blocks ran with their values, like the Run log |

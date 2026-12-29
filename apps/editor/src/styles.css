@@ -1374,6 +1374,70 @@ textarea.field-input {
 }
 
 /* ---------- logic ---------- */
+/* The step-through debugger (RT-3) */
+.block.paused {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.breakpoint {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 2px #fff;
+}
+.debug-bar {
+  position: absolute;
+  /* Below the graph's own buttons. */
+  top: 64px;
+  left: 10px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(300px, calc(100% - 24px));
+  padding: 8px 12px;
+  background: #fff;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+.debug-bar p {
+  margin: 0;
+  font-weight: 600;
+}
+.debug-bar dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  width: 100%;
+  max-height: 90px;
+  overflow: auto;
+  margin: 0;
+  font-size: 12px;
+}
+.debug-bar dl div {
+  display: flex;
+  gap: 4px;
+}
+.debug-bar dt {
+  color: var(--muted);
+}
+.debug-bar dd {
+  margin: 0;
+  font-weight: 600;
+}
+.pause-here {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
 .logic-area {
   flex: 1;
   display: flex;

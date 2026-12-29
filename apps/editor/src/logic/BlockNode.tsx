@@ -4,6 +4,7 @@ import { CATEGORIES, getNodeDef, inputPins, outputPins } from '@code-blocks/engi
 import type { NameLookup, Pin } from '@code-blocks/engine/types';
 import { useProjectStore } from '../model/projectStore';
 import { makeNameLookup } from '../model/tree';
+import { useDebugStore } from '../runtime/debugStore';
 import { useRuntimeStore } from '../runtime/runtimeStore';
 import { ConfigFieldInput, InlineValueInput } from '../app/fields';
 import { BlockProblem } from './BlockProblem';
@@ -43,6 +44,8 @@ function BlockNodeInner({ id, selected }: NodeProps) {
   const updateNodeConfig = useProjectStore((s) => s.updateNodeConfig);
   const flashing = useRuntimeStore((s) => Boolean(s.flashing[id]));
   const error = useRuntimeStore((s) => (s.error?.nodeId === id ? s.error.message : null));
+  const breakpoint = useDebugStore((s) => Boolean(s.breakpoints[id]));
+  const paused = useDebugStore((s) => s.held[0]?.nodeId === id);
   const names = useNameLookup();
 
   const connectedIn = useMemo(
@@ -74,6 +77,7 @@ function BlockNodeInner({ id, selected }: NodeProps) {
         selected && 'selected',
         flashing && 'flash',
         error && 'has-error',
+        paused && 'paused',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -84,6 +88,7 @@ function BlockNodeInner({ id, selected }: NodeProps) {
         {execIns.map((p) => (
           <PinHandle key={p.id} pin={p} side="in" />
         ))}
+        {breakpoint && <span className="breakpoint" role="img" aria-label="Pause point" title="The app pauses before this block" />}
         <span className="block-title">{def.title?.(config) ?? def.label}</span>
         {execOuts.length === 1 && execOuts[0].id === 'next' && <PinHandle pin={execOuts[0]} side="out" />}
       </div>

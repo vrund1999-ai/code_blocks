@@ -5,6 +5,7 @@ import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useState } from 'react';
 import { DEVICES, DeviceFrame } from '../designer/DesignCanvas';
+import { DebugBar } from '../logic/DebugBar';
 import { LogicCanvas } from '../logic/LogicCanvas';
 import { NodePalette } from '../logic/NodePalette';
 import { RunLog } from '../logic/RunLog';
@@ -24,6 +25,7 @@ export function LogicWorkspace() {
         </aside>
         <div className="logic-area">
           <LogicCanvas />
+          <DebugBar />
           <LogicPreview />
         </div>
         <Inspector />

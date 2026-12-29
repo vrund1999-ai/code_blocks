@@ -1,4 +1,6 @@
 import { CATEGORIES, getNodeDef, inputPins } from '@code-blocks/engine/registry';
+import { canPauseAt } from '../logic/canPauseAt';
+import { toggleBreakpoint, useDebugStore } from '../runtime/debugStore';
 import { ELEMENT_DEFS, type PropField } from '../model/elements';
 import { selectedElementIds, useProjectStore } from '../model/projectStore';
 import { useMemo } from 'react';
@@ -342,6 +344,7 @@ function NodeInspector({ nodeId }: { nodeId: string }) {
   const edges = useProjectStore((s) => s.project.graph.edges);
   const { updateNodeConfig, deleteNodes, duplicateSelection } = useProjectStore.getState();
   const many = useProjectStore((s) => (s.selection?.kind === 'node' ? (s.selection.ids?.length ?? 1) : 1));
+  const breakpoint = useDebugStore((s) => Boolean(s.breakpoints[nodeId]));
   if (!node) return null;
   const def = getNodeDef(node.type);
   if (!def) return <p>Unknown block.</p>;
@@ -379,6 +382,12 @@ function NodeInspector({ nodeId }: { nodeId: string }) {
       ))}
       {TRYABLE.includes(node.type) && <TryPanel nodeId={nodeId} type={node.type} config={config} />}
       <WiresSection nodeId={nodeId} />
+      {canPauseAt(node.type) && (
+        <label className="pause-here">
+          <input type="checkbox" checked={breakpoint} onChange={() => toggleBreakpoint(nodeId)} />
+          Pause here when running
+        </label>
+      )}
       <div className="inspector-actions">
         <button className="btn" onClick={duplicateSelection} title="Copy: Ctrl+C · Paste: Ctrl+V · Duplicate: Ctrl+D">
           {many > 1 ? `Duplicate ${many} blocks` : 'Duplicate'}

@@ -10,9 +10,11 @@ import { addPublishedRow, fetchForVisitor, listPublishedRows } from '../data/pub
 import { fetchViaServer, sendForm } from '../data/serverApi';
 import { appStoragePrefix } from '../model/persistence';
 import { useProjectStore } from '../model/projectStore';
+import { focusBlock } from '../logic/focus';
 import { dateLimits, fitDate, fitNumber, numberLimits } from '../model/elements';
 import { findInProject } from '../model/tree';
 import { followScreens, type Screens } from './browserHistory';
+import { holdBefore, isPaused, releaseAll, useDebugStore } from './debugStore';
 import { popScreen, pushScreen } from './history';
 import { clearRunLog, logError, logInput, logStep } from './runLog';
 import { initialRuntime, pushToast, setElementState, useRuntimeStore } from './runtimeStore';
@@ -301,6 +303,14 @@ function makeHost(gen: number): HostApi {
   };
 }
 
+// A pause shows where it is, whichever tab the app was being used on.
+useDebugStore.subscribe((s, before) => {
+  const at = s.held[0];
+  if (!at || at === before.held[0]) return;
+  useProjectStore.getState().setTab('logic');
+  focusBlock(at.nodeId);
+});
+
 /** A fresh interpreter over the current graph, so edits apply immediately. */
 /** Shows a screen and runs its *When screen opens* blocks. */
 function show({ screenId, history }: Screens) {
@@ -314,6 +324,7 @@ function interpreter(): Interpreter | null {
   const alive = () => gen === generation;
   return new Interpreter(project().graph, host, {
     stopped: () => !alive(),
+    beforeNode: holdBefore,
     onNodeRun: (nodeId, payload) => {
       flash(nodeId);
       if (alive()) logStep(nodeId, payload);
@@ -345,7 +356,8 @@ export function startApp() {
   const it = interpreter()!;
   for (const n of it.eventNodes('timer')) {
     const seconds = Math.max(0.1, toNumber(n.config.seconds ?? 1));
-    timers.push(setInterval(() => void interpreter()?.runEvent(n.id), seconds * 1000));
+    // Ticks are skipped while paused, rather than piling up.
+    timers.push(setInterval(() => void (isPaused() || interpreter()?.runEvent(n.id)), seconds * 1000));
   }
   if (it.eventNodes('key').length > 0 && typeof document !== 'undefined') {
     document.addEventListener('keydown', onKeyDown);
@@ -363,6 +375,7 @@ export function stopApp() {
   removeKeyListener?.();
   removeKeyListener = null;
   generation++;
+  releaseAll();
   const waits = cancelWaits;
   cancelWaits = new Set();
   waits.forEach((cancel) => cancel());

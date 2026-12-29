@@ -6,6 +6,12 @@ export interface InterpreterOptions {
   /** Max exec steps for a single run before we assume an endless loop. */
   maxSteps?: number;
   /**
+   * Called before an action/flow/event node runs. Returning a promise holds the
+   * run there until it resolves (the step-through debugger). `run` is the same
+   * object for every node of one run, custom blocks included.
+   */
+  beforeNode?(nodeId: string, run: object): Promise<void> | void;
+  /**
    * Called every time an action/flow/event node runs (for highlighting and
    * the run log). Event nodes also pass what the event carries, such as a
    * typed value.
@@ -145,6 +151,11 @@ export class Interpreter {
     const problem = def.validate?.(config);
     if (problem) throw new GraphError(node.id, problem);
 
+    const hold = (def.event || def.execute) && this.opts.beforeNode?.(node.id, run.steps);
+    if (hold) {
+      await hold;
+      if (this.opts.stopped?.()) return;
+    }
     this.opts.onNodeRun?.(node.id, def.event ? run.payload : undefined);
 
     let next: string | null | void = 'next';
@@ -234,6 +245,11 @@ export class Interpreter {
     const problem = this.defOf(define).validate?.(this.configOf(define, this.defOf(define)));
     if (problem) throw new GraphError(define.id, problem);
     const frame: NonNullable<RunState['frame']> = { depth, returned: false };
+    const hold = this.opts.beforeNode?.(define.id, run.steps);
+    if (hold) {
+      await hold;
+      if (this.opts.stopped?.()) return;
+    }
     this.opts.onNodeRun?.(define.id);
     await this.runChain(define, 'next', { steps: run.steps, payload: run.payload, frame, execOutputs: new Map([[define.id, args]]) });
     return frame.value;
