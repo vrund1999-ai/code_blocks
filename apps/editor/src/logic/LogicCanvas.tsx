@@ -1,18 +1,17 @@
 import {
-  applyNodeChanges,
   Background,
   BackgroundVariant,
   Controls,
   MarkerType,
   MiniMap,
+  NodeChangeset,
   ReactFlow,
   useReactFlow,
   type Connection,
   type Edge,
-  type EdgeChange,
+  type EdgeChangeset,
   type FinalConnectionState,
   type Node,
-  type NodeChange,
   type OnNodeDrag,
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
@@ -36,6 +35,8 @@ import { ValueEdge } from './ValueEdge';
 export const NODE_DRAG_MIME = 'application/x-codeblocks-node';
 const nodeTypes = { block: BlockNode, note: NoteNode, frame: NoteNode };
 const NO_NOTES: GraphNote[] = [];
+/** The room left around the blocks when the view is fitted to them. */
+const FIT_PADDING = '8.3%';
 // Data wires show their live value while the app runs.
 const edgeTypes = { value: ValueEdge };
 
@@ -215,7 +216,7 @@ export function LogicCanvas() {
   useEffect(() => {
     if (!fitAfterTidy.current) return;
     fitAfterTidy.current = false;
-    requestAnimationFrame(() => void rf.fitView({ padding: 0.2, maxZoom: 1, duration: 300 }));
+    requestAnimationFrame(() => void rf.fitView({ padding: FIT_PADDING, maxZoom: 1, duration: 300 }));
   }, [nodes, rf]);
 
   const edges: Edge[] = useMemo(
@@ -266,13 +267,15 @@ export function LogicCanvas() {
   const selectedBlocks = () => nodesRef.current.filter((n) => n.type === 'block' && n.selected).map((n) => n.id);
 
   const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      const kept = changes.filter((c) => c.type !== 'remove');
-      const next = applyNodeChanges(kept, nodesRef.current);
+    (changeset: NodeChangeset) => {
+      const changes = [...changeset];
+      // Removing goes through the project (onDelete), not the canvas's own copy.
+      const kept = new NodeChangeset(changes.filter((c) => c.type !== 'remove'));
+      const next = kept.applyTo(nodesRef.current);
       nodesRef.current = next;
       // Applied to the newest nodes: `next` can be a render behind, and would
       // undo a change from the project that is still waiting to be drawn.
-      setNodes((ns) => applyNodeChanges(kept, ns));
+      setNodes((ns) => kept.applyTo(ns));
       // A selected block moves with the arrow keys (Shift for bigger steps).
       // A drag with the pointer is saved when it ends, in onNodeDragStop.
       if (!dragging.current) {
@@ -307,7 +310,7 @@ export function LogicCanvas() {
     [select, selectNotes, moveNodes],
   );
 
-  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
+  const onEdgesChange = useCallback((changes: EdgeChangeset) => {
     setSelectedEdges((prev) => {
       const next = new Set(prev);
       for (const c of changes) {
@@ -474,7 +477,10 @@ export function LogicCanvas() {
         onMoveStart={closeSuggest}
         deleteKeyCode={['Backspace', 'Delete']}
         fitView
-        fitViewOptions={{ padding: 0.2, maxZoom: 1, nodes: firstFocus ? [{ id: firstFocus }] : undefined }}
+        fitViewOptions={{ padding: FIT_PADDING, maxZoom: 1, nodes: firstFocus ? [{ id: firstFocus }] : undefined }}
+        // The editor is light only, and selected wires stay under the blocks.
+        forceColorMode="light"
+        elevateEdgesOnSelect={false}
         onInit={() => {
           if (useFocusStore.getState().blockId === firstFocus) useFocusStore.setState({ blockId: null });
           setStarted(true);

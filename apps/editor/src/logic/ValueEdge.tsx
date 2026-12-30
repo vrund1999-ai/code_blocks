@@ -1,4 +1,4 @@
-import { BaseEdge, EdgeLabelRenderer, getBezierPath, useStore, type EdgeProps } from '@xyflow/react';
+import { BaseEdge, EdgeLabelRenderer, getBezierPath, useViewportStore, type EdgeProps } from '@xyflow/react';
 import { previewValue } from '@code-blocks/engine/preview';
 import { useRuntimeStore } from '../runtime/runtimeStore';
 
@@ -13,7 +13,7 @@ export function ValueEdge(props: EdgeProps) {
   const live = useRuntimeStore((s) => (s.running ? s.wires[id] : undefined));
   const shown = live && previewValue(live.value);
   // Zoomed out, the label keeps its size on screen so it stays readable.
-  const zoom = useStore((s) => s.transform[2]);
+  const zoom = useViewportStore((s) => s.transform[2]);
   const scale = Math.max(1, 1 / zoom);
 
   return (
