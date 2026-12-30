@@ -17,6 +17,7 @@ import { TEMPLATES } from '../templates';
 import { AccountMenu } from './AccountMenu';
 import { DescribeApp } from './DescribeApp';
 import { closeDescribe, openDescribe, useDescribeStore } from './describeStore';
+import { ProjectGallery } from './ProjectGallery';
 import { PublishMenu } from './PublishMenu';
 import { ServerMenu } from './ServerMenu';
 import { VersionHistory } from './VersionHistory';
@@ -69,9 +70,10 @@ interface ProjectsMenuProps {
   onClose(): void;
   onDescribe(mode: 'new' | 'change'): void;
   onHistory(): void;
+  onGallery(): void;
 }
 
-function ProjectsMenu({ onClose, onDescribe, onHistory }: ProjectsMenuProps) {
+function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery }: ProjectsMenuProps) {
   const current = useProjectStore((s) => s.project.id);
   const signedIn = useAuthStore((s) => s.status === 'signed-in');
   const [local, setLocal] = useState(listProjects);
@@ -108,6 +110,16 @@ function ProjectsMenu({ onClose, onDescribe, onHistory }: ProjectsMenuProps) {
 
   return (
     <div className="menu">
+      <button
+        className="menu-item"
+        onClick={() => {
+          onGallery();
+          onClose();
+        }}
+      >
+        <b>🖼 All projects</b>
+        <span className="hint">See them with pictures, and search by name.</span>
+      </button>
       <div className="menu-title">This app</div>
       <button
         className="menu-item"
@@ -280,6 +292,7 @@ export function Toolbar() {
   const [menu, setMenu] = useState(false);
   const describing = useDescribeStore((s) => s.request);
   const [history, setHistory] = useState(false);
+  const [gallery, setGallery] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const barRef = useFitToolbar();
@@ -322,7 +335,7 @@ export function Toolbar() {
         <button className="btn" onClick={() => setMenu(!menu)} aria-expanded={menu}>
           📁 <span className="tool-label">Projects</span> ▾
         </button>
-        {menu && <ProjectsMenu onClose={() => setMenu(false)} onDescribe={openDescribe} onHistory={() => setHistory(true)} />}
+        {menu && <ProjectsMenu onClose={() => setMenu(false)} onDescribe={openDescribe} onHistory={() => setHistory(true)} onGallery={() => setGallery(true)} />}
       </div>
       {describing && (
         <DescribeApp
@@ -339,6 +352,7 @@ export function Toolbar() {
         />
       )}
       {history && <VersionHistory onClose={() => setHistory(false)} />}
+      {gallery && <ProjectGallery onClose={() => setGallery(false)} onOpen={openProject} onError={showError} />}
       <input className="project-name" value={name} onChange={(e) => renameProject(e.target.value)} aria-label="Project name" />
       <SaveIndicator />
 
