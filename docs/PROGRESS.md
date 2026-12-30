@@ -480,7 +480,7 @@ Themes included:
 | RT-3 | Step-through debugger | ✅ | 2026-12-29 | [#88](https://github.com/vrund1999-ai/code_blocks/pull/88) |
 | RT-4 | Cancel waits on Stop | ✅ | 2026-11-15 | [#39](https://github.com/vrund1999-ai/code_blocks/pull/39) |
 | RT-5 | Navigation history / Go back | ✅ | 2026-11-15 | [#40](https://github.com/vrund1999-ai/code_blocks/pull/40) |
-| RT-6 | Run details for server workflow runs | ⬜ | | |
+| RT-6 | Run details for server workflow runs | ✅ | 2026-12-29 |  |
 | RT-7 | Browser Back button in published apps | ✅ | 2026-12-24 | [#73](https://github.com/vrund1999-ai/code_blocks/pull/73) |
 
 ### 7. AI assistance
@@ -514,4 +514,4 @@ Themes included:
 
 ---
 
-**Totals:** 78 / 92 done · 0 in progress
+**Totals:** 79 / 92 done · 0 in progress

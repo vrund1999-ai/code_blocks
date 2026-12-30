@@ -17,6 +17,8 @@ export interface RunLogState {
   entries: LogEntry[];
   /** How many older entries were dropped to keep the log short. */
   dropped: number;
+  /** Set when the log shows a past server run: what started it, and when. */
+  source?: string;
 }
 
 /** The log keeps the newest entries only, so long loops don't slow the app down. */
@@ -51,8 +53,8 @@ function schedule(entry: LogEntry) {
   timer ??= setTimeout(flush, FLUSH_MS);
 }
 
-function add(entry: Omit<LogEntry, 'id' | 'time'>) {
-  const full: LogEntry = { ...entry, id: ++nextId, time: Date.now() };
+function add(entry: Omit<LogEntry, 'id' | 'time'>, time = Date.now()) {
+  const full: LogEntry = { ...entry, id: ++nextId, time };
   working.push(full);
   if (working.length > MAX_LOG_ENTRIES) {
     const extra = working.length - MAX_LOG_ENTRIES;
@@ -63,8 +65,8 @@ function add(entry: Omit<LogEntry, 'id' | 'time'>) {
 }
 
 /** A block (or event) started running. */
-export function logStep(nodeId: string, payload?: Record<string, unknown>) {
-  add({ nodeId, kind: payload ? 'event' : 'block', values: { ...payload } });
+export function logStep(nodeId: string, payload?: Record<string, unknown>, time?: number) {
+  add({ nodeId, kind: payload ? 'event' : 'block', values: { ...payload } }, time);
 }
 
 /** A running block read an input: added to its newest log line. */
@@ -90,7 +92,7 @@ export function clearRunLog() {
   working = [];
   dropped = 0;
   changed.clear();
-  useRunLog.setState({ entries: [], dropped: 0 });
+  useRunLog.setState({ entries: [], dropped: 0, source: undefined });
 }
 
 /**
@@ -101,10 +103,13 @@ export function showRunSteps(
   steps: { nodeId: string; payload?: Record<string, unknown>; inputs: Record<string, unknown> }[],
   droppedSteps: number,
   error?: { nodeId: string; message: string },
+  /** For a run that happened earlier. */
+  past?: { source: string; time: number },
 ) {
   clearRunLog();
+  if (past) useRunLog.setState({ source: past.source });
   for (const s of steps) {
-    logStep(s.nodeId, s.payload);
+    logStep(s.nodeId, s.payload, past?.time);
     for (const [pin, value] of Object.entries(s.inputs)) logInput(s.nodeId, pin, value);
   }
   if (error) logError(error.nodeId, error.message);

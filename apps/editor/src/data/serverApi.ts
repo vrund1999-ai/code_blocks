@@ -24,6 +24,9 @@ export interface RunRecord {
   ok: boolean;
   error?: { nodeId: string; message: string };
   messages: string[];
+  /** The blocks that ran. Left out by servers from before runs kept them. */
+  steps?: { nodeId: string; payload?: Record<string, unknown>; inputs: Record<string, unknown> }[];
+  dropped?: number;
 }
 
 export interface FormResult {

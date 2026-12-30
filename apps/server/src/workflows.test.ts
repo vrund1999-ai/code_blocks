@@ -8,7 +8,7 @@ import { SqliteDeployments } from './deployments';
 import { SqliteRowStore } from './rows';
 import { MemoryStore, SqliteStore } from './store';
 import { data, exec, node } from './testGraph';
-import { MAX_HISTORY, Workflows } from './workflows';
+import { MAX_HISTORY, MAX_STEPS_KEPT, MAX_VALUE_KEPT, Workflows } from './workflows';
 import { asUser } from './testAuth';
 
 function setup() {
@@ -206,7 +206,7 @@ describe('forms', () => {
     expect((await send('POST', '/api/projects/p1/forms/x', { values: [] })).status).toBe(400);
 
     expect(workflows.runs('p1')).toEqual([
-      { at: expect.any(String), trigger: 'Form “sign UP”', ok: true, messages: ['Someone signed up'] },
+      { at: expect.any(String), trigger: 'Form “sign UP”', ok: true, messages: ['Someone signed up'], steps: expect.any(Array), dropped: 0 },
     ]);
   });
 });
@@ -257,5 +257,36 @@ describe('schedules', () => {
     await vi.advanceTimersByTimeAsync((MAX_HISTORY + 5) * 60_000);
     expect(workflows.runs('p1')).toHaveLength(MAX_HISTORY);
     workflows.stop();
+  });
+});
+
+describe('the steps kept with a run', () => {
+  it('lists the blocks that ran and the values they used, cutting long ones short', async () => {
+    const { send, workflows } = setup();
+    await send('PUT', deployUrl, project);
+    await send('POST', '/api/hooks/p1/orders', { c_item: 'x'.repeat(1000) });
+    const [run] = workflows.runs('p1');
+    expect(run.steps.map((s) => s.nodeId)).toEqual(['hook', 'add', 'reply']);
+    expect(run.dropped).toBe(0);
+    const body = run.steps[0].payload!.body;
+    expect(body).toHaveLength(MAX_VALUE_KEPT + 1);
+    expect(body).toMatch(/…$/);
+  });
+
+  it('keeps only the newest steps of a long run', async () => {
+    const { send, workflows } = setup();
+    const ids = Array.from({ length: MAX_STEPS_KEPT + 5 }, (_, i) => `t${i}`);
+    await send('PUT', deployUrl, {
+      ...project,
+      graph: {
+        nodes: [node('start', 'server.http', { path: 'long', method: 'GET' }), ...ids.map((id) => node(id, 'action.toast', { message: id }))],
+        edges: ids.map((id, i) => exec(i ? ids[i - 1] : 'start', id)),
+      },
+    });
+    await send('GET', '/api/hooks/p1/long');
+    const [run] = workflows.runs('p1');
+    expect(run.steps).toHaveLength(MAX_STEPS_KEPT);
+    expect(run.dropped).toBe(6);
+    expect(run.steps.at(-1)!.nodeId).toBe(ids.at(-1));
   });
 });
