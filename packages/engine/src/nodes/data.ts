@@ -1,3 +1,4 @@
+import { GraphError } from '../types';
 import { checkValues, toBool, toList, toNumber, toText } from '../convert';
 import type { NodeDef } from '../types';
 
@@ -97,6 +98,23 @@ export const dataNodes: NodeDef[] = [
     sentence: (c, n) => pick(n.variable(c.variable), 'Pick a variable'),
     validate: (c) => (c.variable ? null : 'This “Get variable” block has no variable picked.'),
     evaluate: (ctx) => ({ value: ctx.host.getVar(String(ctx.config.variable)) }),
+  },
+  {
+    type: 'data.getLocal',
+    category: 'data',
+    label: 'Local variable',
+    description: 'Reads a value that “Set local variable” kept earlier in this run.',
+    inputs: [],
+    outputs: [{ id: 'value', label: 'Value', kind: 'data', valueType: 'any' }],
+    configFields: [{ key: 'name', label: 'Name', type: 'text', default: 'total' }],
+    sentence: (c) => `Local “${String(c.name ?? '').trim()}”`,
+    validate: (c) => (String(c.name ?? '').trim() ? null : 'Give this local variable a name.'),
+    evaluate: (ctx) => {
+      const name = String(ctx.config.name).trim();
+      const found = ctx.getLocal(name);
+      if (!found) throw new GraphError(ctx.node.id, `No local variable called “${name}” has been set yet in this run.`);
+      return { value: found.value };
+    },
   },
   {
     type: 'data.getInputValue',

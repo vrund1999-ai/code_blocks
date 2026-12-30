@@ -10,7 +10,7 @@ export interface InterpreterOptions {
    * run there until it resolves (the step-through debugger). `run` is the same
    * object for every node of one run, custom blocks included.
    */
-  beforeNode?(nodeId: string, run: object): Promise<void> | void;
+  beforeNode?(nodeId: string, run: object, locals: Locals): Promise<void> | void;
   /**
    * Called every time an action/flow/event node runs (for highlighting and
    * the run log). Event nodes also pass what the event carries, such as a
@@ -31,6 +31,11 @@ export interface InterpreterOptions {
   defs?: Record<string, NodeDef>;
 }
 
+/** A run's local variables, by their name in lower case. */
+export type Locals = ReadonlyMap<string, { name: string; value: unknown }>;
+
+const localKey = (name: string) => name.trim().toLowerCase();
+
 /** How deep custom blocks may use each other, to stop one that never ends. */
 const MAX_DEPTH = 100;
 
@@ -42,6 +47,7 @@ interface RunState {
   /** Set while inside a custom block. */
   frame?: { depth: number; returned: boolean; value?: unknown };
   payload: Record<string, unknown>;
+  locals: Map<string, { name: string; value: unknown }>;
   /** Data outputs published by exec nodes (events, loops, Load…). */
   execOutputs: Map<string, Record<string, unknown>>;
 }
@@ -110,7 +116,7 @@ export class Interpreter {
   async runEvent(eventNodeId: string, payload: Record<string, unknown> = {}): Promise<void> {
     const node = this.nodes.get(eventNodeId);
     if (!node) return;
-    const run: RunState = { steps: { count: 0 }, payload, execOutputs: new Map() };
+    const run: RunState = { steps: { count: 0 }, payload, locals: new Map(), execOutputs: new Map() };
     try {
       await this.execNode(node, run);
     } catch (err) {
@@ -151,7 +157,7 @@ export class Interpreter {
     const problem = def.validate?.(config);
     if (problem) throw new GraphError(node.id, problem);
 
-    const hold = (def.event || def.execute) && this.opts.beforeNode?.(node.id, run.steps);
+    const hold = (def.event || def.execute) && this.opts.beforeNode?.(node.id, run.steps, run.locals);
     if (hold) {
       await hold;
       if (this.opts.stopped?.()) return;
@@ -233,6 +239,8 @@ export class Interpreter {
         run.frame.returned = true;
         run.frame.value = value;
       },
+      setLocal: (name, value) => void run.locals.set(localKey(name), { name: name.trim(), value }),
+      getLocal: (name) => run.locals.get(localKey(name)),
     };
   }
 
@@ -245,13 +253,13 @@ export class Interpreter {
     const problem = this.defOf(define).validate?.(this.configOf(define, this.defOf(define)));
     if (problem) throw new GraphError(define.id, problem);
     const frame: NonNullable<RunState['frame']> = { depth, returned: false };
-    const hold = this.opts.beforeNode?.(define.id, run.steps);
+    const hold = this.opts.beforeNode?.(define.id, run.steps, new Map());
     if (hold) {
       await hold;
       if (this.opts.stopped?.()) return;
     }
     this.opts.onNodeRun?.(define.id);
-    await this.runChain(define, 'next', { steps: run.steps, payload: run.payload, frame, execOutputs: new Map([[define.id, args]]) });
+    await this.runChain(define, 'next', { steps: run.steps, payload: run.payload, frame, locals: new Map(), execOutputs: new Map([[define.id, args]]) });
     return frame.value;
   }
 

@@ -4,12 +4,15 @@
 // Several runs can be going at once (two clicks, a timer). While one is paused,
 // any other waits behind it, so nothing changes under the person's eyes.
 
+import type { Locals } from '@code-blocks/engine/interpreter';
 import { create } from 'zustand';
 
 interface Held {
   nodeId: string;
   /** The same object for every block of one run, so *Step* can follow it. */
   run: object;
+  /** Its local variables, as they are while it waits. */
+  locals: { name: string; value: unknown }[];
   release(): void;
 }
 
@@ -36,12 +39,12 @@ export function toggleBreakpoint(nodeId: string) {
 export const isPaused = () => useDebugStore.getState().held.length > 0;
 
 /** Called before each step of a run. Returns a promise when the run has to wait. */
-export function holdBefore(nodeId: string, run: object): Promise<void> | void {
+export function holdBefore(nodeId: string, run: object, locals: Locals = new Map()): Promise<void> | void {
   const { breakpoints, held } = useDebugStore.getState();
   const stepped = run === stepping;
   if (!stepped && !breakpoints[nodeId] && !held.length) return;
   return new Promise((release) => {
-    const entry: Held = { nodeId, run, release };
+    const entry: Held = { nodeId, run, locals: [...locals.values()], release };
     // The run being stepped through stays the one on show.
     useDebugStore.setState((s) => ({ held: stepped ? [entry, ...s.held] : [...s.held, entry] }));
     if (stepped) stepping = null;
