@@ -466,7 +466,7 @@ Themes included:
 | LB-4 | Math extras | ✅ | 2026-11-15 | [#41](https://github.com/vrund1999-ai/code_blocks/pull/41) |
 | LB-5 | Date and time blocks | ✅ | 2026-11-15 | [#49](https://github.com/vrund1999-ai/code_blocks/pull/49) |
 | LB-6 | Custom reusable blocks | ✅ | 2026-12-23 | [#67](https://github.com/vrund1999-ai/code_blocks/pull/67) |
-| LB-7 | Local variables | ✅ | 2026-12-29 |  |
+| LB-7 | Local variables | ✅ | 2026-12-29 | [#97](https://github.com/vrund1999-ai/code_blocks/pull/97) |
 | LB-8 | Repeat while / stop loop | ✅ | 2026-12-24 | [#71](https://github.com/vrund1999-ai/code_blocks/pull/71) |
 | LB-9 | More events | ✅ | 2026-11-16 | [#52](https://github.com/vrund1999-ai/code_blocks/pull/52) |
 | LB-10 | Typed starting values for lists and records | ✅ | 2026-12-27 | [#77](https://github.com/vrund1999-ai/code_blocks/pull/77) |
