@@ -16,6 +16,7 @@ import { pushToast, useRuntimeStore } from '../runtime/runtimeStore';
 import { TEMPLATES } from '../templates';
 import { AccountMenu } from './AccountMenu';
 import { DescribeApp } from './DescribeApp';
+import { downloadPage } from './downloadPage';
 import { closeDescribe, openDescribe, useDescribeStore } from './describeStore';
 import { ProjectGallery } from './ProjectGallery';
 import { PublishMenu } from './PublishMenu';
@@ -140,6 +141,16 @@ function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery }: ProjectsMen
       >
         <b>🕘 Version history</b>
         <span className="hint">Go back to how this app was earlier.</span>
+      </button>
+      <button
+        className="menu-item"
+        onClick={() => {
+          void downloadPage(useProjectStore.getState().project);
+          onClose();
+        }}
+      >
+        <b>🌐 Download as a web page</b>
+        <span className="hint">One file that runs the app by itself, without the editor.</span>
       </button>
       <div className="menu-title">Start something new</div>
       <button
