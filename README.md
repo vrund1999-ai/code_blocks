@@ -50,6 +50,8 @@ Use Node 24 (see `.nvmrc`). The repo is an npm workspace: run every command from
 
 The end-to-end tests start a dev server on port 4173, the server runtime on port 8787, and a server set up like a hosted one on port 8788 that serves the built editor (`e2e/hosting.spec.ts`), all with their databases in memory. They start them by themselves, or reuse ones that are already running. A running `npm run dev:server` is reused too, so stop it if it is older than your code. After a failure, `npx playwright show-report` opens the report with screenshots and traces.
 
+`e2e/visual.spec.ts` compares screenshots with ones taken on Linux, so it only runs there (CI). After changing the looks on purpose, download the failed run’s results (`gh run download <run> -n playwright-report`) and copy each `…-actual.png` over the picture of the same name in `e2e/visual.spec.ts-snapshots/`.
+
 How the end-to-end tests are organised:
 
 - **`e2e/support/fixtures.ts`:**

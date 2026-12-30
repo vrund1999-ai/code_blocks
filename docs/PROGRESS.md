@@ -505,7 +505,7 @@ Themes included:
 | QE-5 | Accessibility pass | ✅ | 2026-11-14 | [#38](https://github.com/vrund1999-ai/code_blocks/pull/38) |
 | QE-6 | Large-graph performance | ✅ | 2026-12-30 | [#105](https://github.com/vrund1999-ai/code_blocks/pull/105) |
 | QE-7 | Export as standalone app / code | ✅ | 2026-12-30 | [#101](https://github.com/vrund1999-ai/code_blocks/pull/101) |
-| QE-8 | Visual regression screenshots | ⬜ | | |
+| QE-8 | Visual regression screenshots | ✅ | 2026-12-30 | [#108](https://github.com/vrund1999-ai/code_blocks/pull/108) |
 | QE-9 | Raise unit test coverage | ✅ | 2026-11-15 | [#46](https://github.com/vrund1999-ai/code_blocks/pull/46) |
 | QE-10 | React Flow attribution review | ✅ | 2026-11-13 | [#25](https://github.com/vrund1999-ai/code_blocks/pull/25) |
 | QE-11 | Drag tests in Firefox / WebKit | ⬜ | | |
@@ -517,4 +517,4 @@ Themes included:
 
 ---
 
-**Totals:** 90 / 95 done · 0 in progress
+**Totals:** 91 / 95 done · 0 in progress
