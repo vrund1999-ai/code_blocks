@@ -501,7 +501,7 @@ Themes included:
 | QE-4 | Project format validation | ✅ | 2026-11-13 | [#29](https://github.com/vrund1999-ai/code_blocks/pull/29) |
 | QE-5 | Accessibility pass | ✅ | 2026-11-14 | [#38](https://github.com/vrund1999-ai/code_blocks/pull/38) |
 | QE-6 | Large-graph performance | ⬜ | | |
-| QE-7 | Export as standalone app / code | ✅ | 2026-12-30 |  |
+| QE-7 | Export as standalone app / code | ✅ | 2026-12-30 | [#101](https://github.com/vrund1999-ai/code_blocks/pull/101) |
 | QE-8 | Visual regression screenshots | ⬜ | | |
 | QE-9 | Raise unit test coverage | ✅ | 2026-11-15 | [#46](https://github.com/vrund1999-ai/code_blocks/pull/46) |
 | QE-10 | React Flow attribution review | ✅ | 2026-11-13 | [#25](https://github.com/vrund1999-ai/code_blocks/pull/25) |
