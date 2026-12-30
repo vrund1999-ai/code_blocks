@@ -120,7 +120,7 @@ test('the layers follow the open screen', async ({ app }) => {
 });
 
 test('dragging a row moves its element, into and out of boxes', async ({ appNoBoot: app, seed, browserName }) => {
-  test.fixme(browserName !== 'chromium', 'QE-11: a drop on a thin row often lands a move late in Firefox and WebKit');
+  test.fixme(browserName !== 'chromium', 'QE-11: one of these drags still misses now and then in Firefox and WebKit');
   await seed(project());
   await app.goto();
   const tree = app.page.getByRole('tree', { name: 'Layers' });
@@ -176,4 +176,29 @@ test('a new element can be dragged from the palette onto a Layers row', async ({
   await expect(title).toHaveClass(/drop-before/);
   await app.page.mouse.up();
   await expect.poll(async () => (await rowNames(tree))[1]).toBe('Divider 1');
+});
+
+test('a row released straight after the last move goes where the pointer is', async ({ appNoBoot: app, seed }) => {
+  await seed(project());
+  await app.goto();
+  const tree = app.page.getByRole('tree', { name: 'Layers' });
+  const row = (name: string) => tree.getByRole('treeitem', { name });
+  await row('Box').scrollIntoViewIfNeeded();
+  const s = (await row('Title').boundingBox())!;
+  const t = (await row('Box').boundingBox())!;
+  await app.page.mouse.move(s.x + 60, s.y + s.height / 2);
+  await app.page.mouse.down();
+  // Far enough to start the drag, but not onto another row.
+  await app.page.mouse.move(s.x + 75, s.y + s.height / 2, { steps: 3 });
+  // The last move and the release in one go, before the app can take the move in.
+  await app.page.evaluate(
+    ({ x, y }) => {
+      const at = { clientX: x, clientY: y, pointerId: 1, isPrimary: true, bubbles: true };
+      document.dispatchEvent(new PointerEvent('pointermove', { ...at, buttons: 1 }));
+      document.dispatchEvent(new PointerEvent('pointerup', at));
+    },
+    { x: t.x + 120, y: t.y + t.height / 2 },
+  );
+  await app.page.mouse.up();
+  await expect.poll(() => rowNames(tree)).toEqual(['Home (screen)', 'Box', 'People List', 'Name', 'Remove', 'Title']);
 });
