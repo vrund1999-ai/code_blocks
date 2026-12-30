@@ -399,7 +399,7 @@ Themes included:
 | BE-6 | Server workflow triggers | ✅ | 2026-11-13 | [#23](https://github.com/vrund1999-ai/code_blocks/pull/23) |
 | BE-7 | Fetch from API block | ✅ | 2026-11-11 | [#6](https://github.com/vrund1999-ai/code_blocks/pull/6) |
 | BE-8 | Secrets store | ✅ | 2026-11-13 | [#27](https://github.com/vrund1999-ai/code_blocks/pull/27) |
-| BE-9 | Send email block | ✅ | 2026-12-30 |  |
+| BE-9 | Send email block | ✅ | 2026-12-30 | [#112](https://github.com/vrund1999-ai/code_blocks/pull/112) |
 | BE-10 | Fetch through a server proxy | ✅ | 2026-11-13 | [#28](https://github.com/vrund1999-ai/code_blocks/pull/28) |
 | BE-11 | Host the server runtime | ✅ | 2026-11-14 | [#33](https://github.com/vrund1999-ai/code_blocks/pull/33) |
 | BE-12 | Clean up rows of deleted tables and projects | ✅ | 2026-12-27 | [#75](https://github.com/vrund1999-ai/code_blocks/pull/75) |
