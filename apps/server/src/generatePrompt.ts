@@ -38,10 +38,10 @@ function describeBlock(d: NodeDef): string {
   const config = defaultConfig(d);
   // A call's settings and pins come from its definition, so they can't be listed from the block.
   if (d.type === 'custom.value') {
-    return `- custom.value “My value”: ${d.description} For a custom.define with use: value.\n  settings: block: the id of that custom.define block\n  inputs: p_<input name> for each of its inputs\n  outputs: result: the type it gives back`;
+    return `- custom.value “My value”: ${d.description} For a custom.define with use: value.\n  settings: block: the id of that custom.define block\n  inputs: p_<input name> for each of its inputs\n  outputs: result: the type it gives back; r_<result name> for each of its other results`;
   }
   if (d.type === 'custom.call') {
-    return `- custom.call “My block”: ${d.description}\n  settings: block: the id of a custom.define block\n  inputs: in (arrow), p_<input name> for each of its inputs\n  outputs: next (arrow), result: the type it gives back, if it gives anything`;
+    return `- custom.call “My block”: ${d.description}\n  settings: block: the id of a custom.define block\n  inputs: in (arrow), p_<input name> for each of its inputs\n  outputs: next (arrow), result: the type it gives back, if it gives anything; r_<result name> for each of its other results`;
   }
   const names = { element: () => undefined, variable: () => undefined, screen: () => undefined, inList: () => false };
   const settings = d.configFields.map((f) => {
@@ -50,6 +50,7 @@ function describeBlock(d: NodeDef): string {
     if (f.type === 'variable') return `${f.key}: a variable name${f.variableTypes ? ` (${f.variableTypes.join('/')})` : ''}`;
     if (f.type === 'screen') return `${f.key}: a screen name`;
     if (f.type === 'table') return `${f.key}: a table name`;
+    if (f.type === 'params' && f.noun === 'result') return `${f.key}: "name:type" separated by commas, for values given back besides result; each is an input pin r_<name> on the custom.return blocks below this one`;
     if (f.type === 'params') return `${f.key}: "name:type" separated by commas, type ${PARAM_TYPES.map((t) => t.value).join('|')}; each gives an output pin p_<name>`;
     if (f.type === 'fields') return `${f.key}: field names separated by commas; each gives an input pin f_<name>`;
     return `${f.key}: ${f.type}`;

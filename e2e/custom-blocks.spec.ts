@@ -63,3 +63,39 @@ test('a block can be made, used from My blocks, and run with its own input and r
   await page.keyboard.press('Delete');
   await expect(use.getByText('“Say it” isn’t defined any more.')).toBeVisible();
 });
+
+test('a block can give back several values, each wired on its own', async ({ appNoBoot: app, seed }) => {
+  const b = build('Two answers');
+  const button = b.element('button', 'Go', { label: 'Go' });
+  const label = b.element('text', 'Greeting', { text: 'nothing yet' });
+  const define = b.node('custom.define', { name: 'Greet', inputs: [], result: 'text' }, { x: 0, y: 300 });
+  const give = b.node('custom.return', { value: 'Hello' }, { x: 350, y: 300 });
+  const call = b.node('custom.call', { block: define, name: 'Greet', inputs: [], result: 'text' }, { x: 350, y: 0 });
+  const click = b.node('event.click', { element: button.id }, { x: 0, y: 0 });
+  const set = b.node('action.setText', { element: label.id }, { x: 700, y: 0 });
+  b.exec(define, 'next', give);
+  b.exec(click, 'next', call);
+  b.exec(call, 'next', set);
+  await seed(b.project);
+  await app.goto();
+  await app.tab('Logic');
+
+  const maker = app.block('custom.define');
+  await maker.getByRole('textbox', { name: 'Result name' }).fill('greeting');
+  await maker.getByRole('button', { name: '+ Add result' }).click();
+  await maker.getByRole('textbox', { name: 'Result 1 name' }).fill('greeting');
+  await expect(maker.locator('.block-problem')).toContainText('Two results of “Greet” are called “greeting”.');
+  await maker.getByRole('textbox', { name: 'Result 1 name' }).fill('who');
+
+  // The “Give back” below it has an input for the new result, and its use an output.
+  await app.block('custom.return').getByRole('textbox', { name: 'who' }).fill('Ada');
+  const use = app.block('custom.call');
+  await expect(use.locator('.pin-row.out .pin-label')).toHaveText(['greeting', 'who']);
+  await app.fitView();
+  const pin = (await use.locator('[data-handleid^="r_"]').getAttribute('data-handleid'))!;
+  await app.connect(use, pin, app.block('action.setText'), 'text');
+
+  await app.run();
+  await app.logicPreview.getByRole('button', { name: 'Go' }).click();
+  await expect(app.logicPreview.locator('.el-text')).toHaveText('Ada');
+});

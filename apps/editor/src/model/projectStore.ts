@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
-import { blockName, syncCalls } from '@code-blocks/engine/nodes/custom';
+import { blockName, syncCalls, syncReturns } from '@code-blocks/engine/nodes/custom';
 import { defaultConfig, getNodeDef, inputPins } from '@code-blocks/engine/registry';
 import type { VisitorAccess } from '@code-blocks/engine/tables';
 import { cloneElements, cloneNodes, cloneNotes, pasteOffset, withContents, type Clip } from './clipboard';
@@ -165,6 +165,8 @@ function pushEdge(p: Project, edge: Omit<GraphEdge, 'id'>) {
       : !(e.kind === 'exec' && e.source === edge.source && e.sourcePin === edge.sourcePin),
   );
   p.graph.edges.push({ ...edge, id: newId() });
+  // A new arrow may put a “Give back” inside a block, which gives it its inputs.
+  if (edge.kind === 'exec') syncReturns(p.graph);
 }
 
 export const useProjectStore = create<ProjectStore>()(

@@ -21,6 +21,8 @@ export interface ConfigField {
   label: string;
   /** `fields` edits a list of named fields ({ id, name }[]), e.g. on "Make record"; `params` the inputs of a custom block. */
   type: 'text' | 'number' | 'boolean' | 'select' | 'element' | 'variable' | 'screen' | 'table' | 'fields' | 'params';
+  /** What a `params` list holds, for its labels. Inputs unless said. */
+  noun?: 'result';
   elementTypes?: ElementType[];
   variableTypes?: ValueType[];
   options?: { value: string; label: string }[];
@@ -136,9 +138,9 @@ export interface NodeContext {
   /** Is anything connected to this exec output? */
   hasBranch(pinId: string): boolean;
   /** Runs the custom block defined by `definitionId`, and gives what it gave back. */
-  callBlock(definitionId: string, args: Record<string, unknown>): Promise<unknown>;
+  callBlock(definitionId: string, args: Record<string, unknown>): Promise<BlockGave>;
   /** Ends the custom block that is running, with this result. */
-  giveBack(value: unknown): void;
+  giveBack(value: unknown, more?: Record<string, unknown>): void;
   /**
    * Local variables, by name (capitals and outer spaces don't count). They
    * belong to one run, and each use of a custom block has its own.
@@ -206,3 +208,9 @@ export class HostError extends Error {
 // Shared pin helpers
 export const execIn: Pin = { id: 'in', label: '', kind: 'exec' };
 export const execOut: Pin = { id: 'next', label: '', kind: 'exec' };
+
+/** What a custom block gave back: its first result, and the named ones by pin. */
+export interface BlockGave {
+  value: unknown;
+  more: Record<string, unknown>;
+}

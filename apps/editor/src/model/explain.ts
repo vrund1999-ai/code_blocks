@@ -2,6 +2,7 @@
 // blocks running, with the steps in the order they run and the values they use.
 // It is worked out here from the blocks themselves; nothing is sent anywhere.
 
+import { blockResults } from '@code-blocks/engine/nodes/custom';
 import { defaultConfig, getNodeDef, inputPins, outputPins } from '@code-blocks/engine/registry';
 import type { NameLookup, NodeDef, Pin } from '@code-blocks/engine/types';
 import { makeNameLookup } from './tree';
@@ -79,7 +80,7 @@ const STEPS: Record<string, (c: Record<string, unknown>, v: (pin: string) => str
   'flow.repeat': (_, v) => `Do this ${v('times')} times:`,
   'flow.while': (_, v) => `Keep doing this while ${v('condition')}:`,
   'flow.forEach': (_, v) => `Do this for each item in ${v('list')}:`,
-  'custom.return': (_, v) => `Give back ${v('value')}, and stop`,
+  'custom.return': (c, v) => `Give back ${[v('value'), ...blockResults(c).map((p) => v(`r_${p.id}`))].join(' and ')}, and stop`,
 };
 
 /**

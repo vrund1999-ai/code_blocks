@@ -3,7 +3,7 @@
 // accept.
 
 import type { AppChanges } from '@code-blocks/engine/appSpec';
-import { syncCalls } from '@code-blocks/engine/nodes/custom';
+import { syncCalls, syncReturns } from '@code-blocks/engine/nodes/custom';
 import { parseProject } from '@code-blocks/engine/project';
 import { defaultConfig, getNodeDef } from '@code-blocks/engine/registry';
 import { ELEMENT_DEFS } from './elements';
@@ -12,7 +12,7 @@ import {
   addColumn,
   addElement,
   addTable,
-  addWire,
+  addWire, arrowsFirst,
   applyBlockSettings,
   applySetting,
   findTable,
@@ -212,10 +212,13 @@ export function applyChanges(current: Project, changes: AppChanges): Changed {
   edges = graph.edges;
 
   const lookup = makeNameLookup(project);
-  for (const w of changes.addWires) {
+  // Arrows first: they decide which inputs a “Give back” has.
+  for (const w of arrowsFirst(changes.addWires)) {
+    if (w.toPin !== 'in') syncReturns({ nodes: [...nodes.values()], edges });
     if (addWire(edges, w, nodes, lookup)) rewired++;
     else skipped++;
   }
+  syncReturns({ nodes: [...nodes.values()], edges });
   if (rewired && !added.length && !removed.length) done.push('Rewires some blocks');
 
   // New blocks go in a row of their own under everything; nothing else moves.
