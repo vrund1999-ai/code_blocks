@@ -6,6 +6,7 @@ import type { GraphNode } from '@code-blocks/engine/graph';
 import { formKey, hookMethod, nextRunAt, normalizeHookPath, scheduleOf, describeSchedule, type Schedule } from '@code-blocks/engine/nodes/server';
 import { defaultConfig, getNodeDef } from '@code-blocks/engine/registry';
 import type { Deployment, DeploymentStore } from './deployments';
+import type { ProjectMail } from './projectMail';
 import type { RowStore } from './rows';
 import { runGraph, type RunStep } from './run';
 import type { SecretStore } from './secrets';
@@ -67,6 +68,7 @@ export interface WorkflowsOptions {
   store: KeyValueStore;
   rows: RowStore;
   secrets?: SecretStore;
+  mail?: ProjectMail;
   timeLimitMs?: number;
 }
 
@@ -171,8 +173,8 @@ export class Workflows {
     let dropped = 0;
     for (const { node } of blocks) {
       const run = await runGraph(
-        { graph: d.graph, variables: d.variables, tables: d.tables, projectId: d.projectId, nodeId: node.id, payload },
-        { store: this.opts.store, rows: this.opts.rows, secrets: this.opts.secrets, timeLimitMs: this.opts.timeLimitMs, replies },
+        { graph: d.graph, variables: d.variables, tables: d.tables, projectId: d.projectId, projectName: d.name, nodeId: node.id, payload },
+        { store: this.opts.store, rows: this.opts.rows, secrets: this.opts.secrets, mail: this.opts.mail, timeLimitMs: this.opts.timeLimitMs, replies },
       );
       result.messages.push(...run.messages);
       steps.push(...run.steps.map((s) => ({ ...s, ...(s.payload ? { payload: shortenAll(s.payload) } : {}), inputs: shortenAll(s.inputs) })));

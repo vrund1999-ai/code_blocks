@@ -13,6 +13,7 @@ import { generateRoutes } from './generateRoutes';
 import { GenerateUsage } from './generateUsage';
 import { clientAddress, MemoryCounts, rateLimit, RateLimiter, SqliteCounts, type Limit, type Limits } from './limits';
 import type { Mailer } from './mailer';
+import { ProjectMail } from './projectMail';
 import { projectRoutes } from './projectRoutes';
 import { SqliteProjects } from './projects';
 import { SqlitePublications } from './publications';
@@ -64,6 +65,8 @@ export interface AppOptions {
   mailer?: Mailer;
   /** Where the editor is, for links in emails (PUBLIC_URL). */
   publicUrl?: string;
+  /** Sends *Email me* blocks' email. Left out, it's made from `mailer`, and without that they can't send. */
+  projectMail?: ProjectMail;
 }
 
 export const TOO_MANY_REQUESTS = 'Your account sent too many requests through the server.';
@@ -77,10 +80,11 @@ export function createApp(opts: AppOptions = {}) {
   const store = opts.store ?? new MemoryStore();
   const rows = opts.rows ?? new SqliteRowStore(':memory:');
   const secrets = opts.secrets ?? new SqliteSecrets(openDatabase(':memory:'));
+  const users = opts.users ?? new SqliteUsers(openDatabase(':memory:'));
+  const mail = opts.projectMail ?? (opts.mailer && new ProjectMail({ mailer: opts.mailer, users, db: opts.limitsDb, publicUrl: opts.publicUrl }));
   const workflows =
     opts.workflows ??
-    new Workflows({ deployments: new SqliteDeployments(openDatabase(':memory:')), store, rows, secrets, timeLimitMs: opts.timeLimitMs });
-  const users = opts.users ?? new SqliteUsers(openDatabase(':memory:'));
+    new Workflows({ deployments: new SqliteDeployments(openDatabase(':memory:')), store, rows, secrets, mail, timeLimitMs: opts.timeLimitMs });
   const projects = opts.projects ?? new SqliteProjects(openDatabase(':memory:'));
   const publications = opts.publications ?? new SqlitePublications(openDatabase(':memory:'));
   const generateUsage = opts.generateUsage ?? new GenerateUsage(openDatabase(':memory:'));
@@ -190,7 +194,7 @@ export function createApp(opts: AppOptions = {}) {
       // Runs can read the project's secrets and rows, so it has to be theirs.
       const refused = canUseProject(c, users, req.projectId);
       if (refused) return refused;
-      return c.json(await runGraph(req, { store, rows, secrets, timeLimitMs: opts.timeLimitMs, replies: req.replies }));
+      return c.json(await runGraph(req, { store, rows, secrets, mail, timeLimitMs: opts.timeLimitMs, replies: req.replies }));
     },
   );
 

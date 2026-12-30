@@ -6,8 +6,9 @@ import { coerceTo } from '@code-blocks/engine/convert';
 import type { DataTable, StoredRow } from '@code-blocks/engine/tables';
 import { HostError, type HostApi } from '@code-blocks/engine/types';
 import { RequestProblem, sendRequest } from './http';
+import { MailRefused, type ProjectMail } from './projectMail';
 import { MAX_PAGE, type RowStore } from './rows';
-import type { SecretStore } from './secrets';
+import { redact, type SecretStore } from './secrets';
 import type { KeyValueStore } from './store';
 
 export interface ServerVariable {
@@ -25,6 +26,10 @@ export interface ServerHostOptions {
   rows: RowStore;
   /** The project's secrets, for *Secret* blocks. Without it, there are none. */
   secrets?: SecretStore;
+  /** Sends *Email me* blocks' email. Without it, the server can't. */
+  mail?: ProjectMail;
+  /** The project's name, to say in an email which app sent it. */
+  projectName?: string;
   /** Aborted when the run has to stop. Every host call after that stops the run. */
   signal: AbortSignal;
   /** The message shown when `signal` stops the run. */
@@ -109,6 +114,20 @@ export function createServerHost(opts: ServerHostOptions): ServerHost {
       const value = opts.secrets?.get(projectId, name);
       if (value !== undefined) secretsRead.add(value);
       return value;
+    },
+    sendEmail: async (subject, text) => {
+      check();
+      if (!opts.mail) throw new HostError('This server can’t send email.');
+      // Secrets stay on the server, out of email too.
+      const email = redact({ subject, text }, secretsRead);
+      try {
+        const { delivered } = await opts.mail.send(projectId, { ...email, projectName: opts.projectName });
+        if (!delivered) messages.push('This server has no email set up, so the email was written to its log instead.');
+      } catch (err) {
+        if (err instanceof MailRefused) throw new HostError(err.message);
+        throw err;
+      }
+      check();
     },
     // "Send from" doesn't matter here: the run is already on the server.
     httpRequest: async ({ method, url, headers, body }) => {

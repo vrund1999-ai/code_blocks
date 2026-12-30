@@ -37,6 +37,7 @@ import { SqliteDeployments } from './deployments';
 import { allowPrivateAddresses } from './http';
 import { DEFAULT_LIMITS } from './limits';
 import { LogMailer, smtpFromEnv, SmtpMailer } from './mailer';
+import { ProjectMail } from './projectMail';
 import { SqliteProjects } from './projects';
 import { SqlitePublications } from './publications';
 import { SqliteRowStore } from './rows';
@@ -72,7 +73,8 @@ const deployments = new SqliteDeployments(db);
 const users = new SqliteUsers(db);
 const projects = new SqliteProjects(db);
 const publications = new SqlitePublications(db);
-const workflows = new Workflows({ deployments, store, rows, secrets });
+const projectMail = new ProjectMail({ mailer, users, db, publicUrl });
+const workflows = new Workflows({ deployments, store, rows, secrets, mail: projectMail });
 workflows.start();
 startCleanup({ projects, publications, deployments, rows, secrets, store });
 
@@ -86,7 +88,7 @@ const generateUsage = new GenerateUsage(db, {
   total: cap(env.GENERATE_TOTAL_DAILY_LIMIT, DEFAULT_CAPS.total),
 });
 
-const api = createApp({ generate, generateChanges, generateUsage, rows, store, secrets, workflows, users, projects, publications, limits, limitsDb: db, trustProxy, mailer, publicUrl });
+const api = createApp({ generate, generateChanges, generateUsage, rows, store, secrets, workflows, users, projects, publications, limits, limitsDb: db, trustProxy, mailer, publicUrl, projectMail });
 const app = staticDir ? createSite(api, staticDir) : api;
 
 serve({ fetch: app.fetch, port, hostname }, (info) => {

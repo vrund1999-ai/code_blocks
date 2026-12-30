@@ -1,5 +1,6 @@
 import { allowFailedRequestErrors } from './support/api';
 import { expect, test } from './support/fixtures';
+import { lastEmail } from './support/mail';
 import { build } from './support/projects';
 
 // These use the server, which needs an account.
@@ -243,4 +244,43 @@ test('a form and a schedule can be tried, and errors point to their block', asyn
   await panel.getByRole('button', { name: '▶ Run now' }).click();
   await expect(panel.getByRole('status', { name: 'Try result' })).toContainText('✓ Finished in 1 step.');
   await expect(panel).toContainText('No “Reply” block ran.');
+});
+
+test('a deployed workflow can email the account that owns the project, and nobody else', async ({ appNoBoot: app, seed, account }) => {
+  const b = build('Contact');
+  const hook = b.node('server.http', { path: 'contact', method: 'GET' });
+  const email = b.node('server.email', { subject: 'Someone got in touch', message: 'Say hello back.' });
+  b.exec(hook, 'next', email);
+  await seed(b.project);
+  await app.goto();
+
+  await app.openServer();
+  await app.deploy();
+  const address = app.serverMenu.getByLabel('Web addresses').locator('code');
+  const res = await app.page.request.get((await address.textContent())!);
+  expect(res.status()).toBe(200);
+
+  const mail = await lastEmail(account!.email);
+  expect(mail.subject).toBe('Someone got in touch');
+  expect(mail.text).toContain('Say hello back.');
+  expect(mail.text).toContain('Sent by your app “Contact”');
+
+  // The run says this test server only writes email to its log.
+  await app.serverMenu.getByRole('button', { name: 'Refresh runs' }).click();
+  await expect(app.serverMenu.getByLabel('Recent runs')).toContainText('GET /contact');
+});
+
+test('“Email me” is a server block, so pressing Run says where it works', async ({ appNoBoot: app, seed }) => {
+  const b = build('Too early');
+  const button = b.element('button', 'Go', { label: 'Go' });
+  const click = b.node('event.click', { element: button.id });
+  b.exec(click, 'next', b.node('server.email'));
+  await seed(b.project);
+  await app.goto();
+
+  await app.run();
+  await app.designCanvas.getByRole('button', { name: 'Go' }).click();
+  await expect(app.errorPill).toBeVisible();
+  await app.errorPill.click();
+  await expect(app.block('server.email').locator('.block-problem')).toContainText('only works in server workflows');
 });

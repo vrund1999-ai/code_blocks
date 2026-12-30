@@ -168,6 +168,13 @@ export class SqliteUsers {
     return rows.map((r) => r.project_id);
   }
 
+  /** The account a project belongs to, if it does to one. */
+  ownerOf(projectId: string): { id: string; email: string } | undefined {
+    return this.db
+      .prepare('SELECT users.id, users.email FROM project_owners JOIN users ON users.id = project_owners.user_id WHERE project_id = ?')
+      .get(projectId) as { id: string; email: string } | undefined;
+  }
+
   /** Deletes the account, its sessions and reset links, and which projects were its. */
   remove(userId: string) {
     this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
