@@ -448,14 +448,13 @@ textarea {
 }
 .palette-item {
   min-width: 0;
-  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   border: 1px solid var(--border);
   background: #fff;
   border-radius: 6px;
-  padding: 8px;
+  padding: 8px 6px;
   text-align: left;
   touch-action: none;
 }
