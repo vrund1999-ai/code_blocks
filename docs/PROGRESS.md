@@ -403,7 +403,7 @@ Themes included:
 | BE-10 | Fetch through a server proxy | ✅ | 2026-11-13 | [#28](https://github.com/vrund1999-ai/code_blocks/pull/28) |
 | BE-11 | Host the server runtime | ✅ | 2026-11-14 | [#33](https://github.com/vrund1999-ai/code_blocks/pull/33) |
 | BE-12 | Clean up rows of deleted tables and projects | ✅ | 2026-12-27 | [#75](https://github.com/vrund1999-ai/code_blocks/pull/75) |
-| BE-14 | Share rate limits between server instances | ✅ | 2026-12-30 |  |
+| BE-14 | Share rate limits between server instances | ✅ | 2026-12-30 | [#103](https://github.com/vrund1999-ai/code_blocks/pull/103) |
 | BE-15 | Run scheduled workflows once across server copies | ⬜ | | |
 | BE-13 | Try server workflows without deploying | ✅ | 2026-11-13 | [#26](https://github.com/vrund1999-ai/code_blocks/pull/26) |
 
