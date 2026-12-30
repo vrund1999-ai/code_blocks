@@ -221,6 +221,28 @@ export const serverNodes: NodeDef[] = [
     },
   },
   {
+    type: 'server.email',
+    category: 'server',
+    label: 'Email me',
+    description:
+      'Sends an email to the address of your account, for example when someone fills in a form. It can’t email anyone else. A project can send 20 a day.' +
+      ONLY_ON_SERVER,
+    inputs: [
+      execIn,
+      { id: 'subject', label: 'Subject', kind: 'data', valueType: 'text', inline: { type: 'text', default: 'A message from my app' } },
+      { id: 'message', label: 'Message', kind: 'data', valueType: 'text', inline: { type: 'text', default: '' } },
+    ],
+    outputs: [execOut],
+    configFields: [],
+    sentence: () => 'Email me',
+    async execute(ctx) {
+      if (!ctx.host.sendEmail) {
+        throw new HostError('“Email me” only works in server workflows. Use it after “When web address is called”, “When form is sent” or “On a schedule”.');
+      }
+      await ctx.host.sendEmail(toText(await ctx.input('subject')), toText(await ctx.input('message')));
+    },
+  },
+  {
     type: 'server.sendForm',
     category: 'server',
     label: 'Send form to server',

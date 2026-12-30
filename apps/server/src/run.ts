@@ -4,6 +4,7 @@ import type { LogicGraph } from '@code-blocks/engine/graph';
 import type { DataTable } from '@code-blocks/engine/tables';
 import { Interpreter } from '@code-blocks/engine/interpreter';
 import { createServerHost, type ServerVariable } from './host';
+import type { ProjectMail } from './projectMail';
 import type { RowStore } from './rows';
 import { redact, type SecretStore } from './secrets';
 import type { KeyValueStore } from './store';
@@ -26,6 +27,7 @@ export interface RunRequest {
   tables: DataTable[];
   /** Keeps saved values and table rows apart per project. */
   projectId: string;
+  projectName?: string;
   /**
    * Lets *Reply* blocks answer, as when a web address or a form started the
    * run. Used to try a server workflow from the editor before deploying it.
@@ -62,6 +64,7 @@ export interface RunOptions {
   rows: RowStore;
   /** The project's secrets. Their values are hidden as ••• in the result. */
   secrets?: SecretStore;
+  mail?: ProjectMail;
   timeLimitMs?: number;
   /** Lets *Reply* blocks answer, for runs started by a web address or a form. */
   replies?: boolean;
@@ -79,6 +82,8 @@ export async function runGraph(req: RunRequest, opts: RunOptions): Promise<RunRe
     tables: req.tables,
     rows: opts.rows,
     secrets: opts.secrets,
+    mail: opts.mail,
+    projectName: req.projectName,
     signal: abort.signal,
     stoppedMessage,
     ...(opts.replies ? { reply: (value: unknown, status: number) => void (reply = { value, status }) } : {}),

@@ -100,6 +100,8 @@ export interface HostApi {
    * secrets never reach the app.
    */
   secret?(name: string): string | undefined;
+  /** Emails the project's owner, and nobody else. Only the server has it. */
+  sendEmail?(subject: string, text: string): Promise<void>;
   /** Sends a form to the project's server workflows and gives their reply. Only the app has it. */
   sendForm?(form: string, values: Record<string, unknown>): Promise<unknown>;
 }

@@ -80,6 +80,7 @@ const STEPS: Record<string, (c: Record<string, unknown>, v: (pin: string) => str
   'flow.repeat': (_, v) => `Do this ${v('times')} times:`,
   'flow.while': (_, v) => `Keep doing this while ${v('condition')}:`,
   'flow.forEach': (_, v) => `Do this for each item in ${v('list')}:`,
+  'server.email': (_, v) => `Email me “${v('subject')}”, saying ${v('message')}`,
   'custom.return': (c, v) => `Give back ${[v('value'), ...blockResults(c).map((p) => v(`r_${p.id}`))].join(' and ')}, and stop`,
 };
 
