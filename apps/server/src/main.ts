@@ -86,7 +86,7 @@ const generateUsage = new GenerateUsage(db, {
   total: cap(env.GENERATE_TOTAL_DAILY_LIMIT, DEFAULT_CAPS.total),
 });
 
-const api = createApp({ generate, generateChanges, generateUsage, rows, store, secrets, workflows, users, projects, publications, limits, trustProxy, mailer, publicUrl });
+const api = createApp({ generate, generateChanges, generateUsage, rows, store, secrets, workflows, users, projects, publications, limits, limitsDb: db, trustProxy, mailer, publicUrl });
 const app = staticDir ? createSite(api, staticDir) : api;
 
 serve({ fetch: app.fetch, port, hostname }, (info) => {
