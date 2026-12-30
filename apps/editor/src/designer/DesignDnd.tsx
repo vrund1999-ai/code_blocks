@@ -154,8 +154,9 @@ function computeTarget(
 export function DesignDnd({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<DragData | null>(null);
   const [dropTarget, setDropTargetState] = useState<DropTarget | null>(null);
-  // The drop always lands where the indicator was last shown. Recomputing on
-  // drop is unreliable because the indicator itself shifts the layout.
+  // On the screen the drop lands where the indicator was last shown: recomputing
+  // on drop is unreliable because the indicator itself shifts the layout.
+  // Layers rows don't shift, so those are looked up again (see onDragEnd).
   const lastTarget = useRef<DropTarget | null>(null);
   const setDropTarget = (t: DropTarget | null) => {
     lastTarget.current = t;
@@ -195,7 +196,14 @@ export function DesignDnd({ children }: { children: ReactNode }) {
   };
   const onDragEnd = (e: DragEndEvent) => {
     const data = e.active.data.current as DragData | undefined;
-    const target = e.over || lastTarget.current?.mark ? lastTarget.current : null;
+    let target = e.over || lastTarget.current?.mark ? lastTarget.current : null;
+    // dnd-kit reports moves a step late, so a quick release can get here before
+    // the last one: on Layers, take the row the pointer is on now.
+    const row = layerRowAt(at.current.x, at.current.y);
+    if (data && row) {
+      const ids = data.source === 'element' ? dragged(data.id) : [];
+      target = computeTarget(row, at.current.x, at.current.y, ids, data.source === 'palette' ? data.elementType : null);
+    }
     setActive(null);
     setDropTarget(null);
     if (!data || !target) return;
