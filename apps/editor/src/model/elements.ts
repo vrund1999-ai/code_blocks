@@ -17,7 +17,8 @@ export function gridColumns(value: unknown, fallback: number): number {
 export interface PropField {
   key: string;
   label: string;
-  type: 'text' | 'textarea' | 'number' | 'boolean' | 'select' | 'color';
+  /** A `size` is pixels, a share of the room (“50%”) or “fill”. */
+  type: 'text' | 'textarea' | 'number' | 'boolean' | 'select' | 'color' | 'size';
   options?: { value: string; label: string }[];
   /** If set, the user may bind this prop to a variable of a compatible type. */
   bindable?: ValueType;
@@ -62,8 +63,8 @@ const visibleField: PropField = {
 
 /** Size, spacing and look settings that every element has. Empty means automatic. */
 export const STYLE_FIELDS: PropField[] = [
-  { key: 'width', label: 'Width', type: 'number', optional: true, placeholder: 'Auto', group: 'style', notOnRoot: true },
-  { key: 'height', label: 'Height', type: 'number', optional: true, placeholder: 'Auto', group: 'style', notOnRoot: true },
+  { key: 'width', label: 'Width', type: 'size', placeholder: 'Auto', help: 'Pixels, a share like 50%, or fill for the room that’s left.', group: 'style', notOnRoot: true },
+  { key: 'height', label: 'Height', type: 'size', placeholder: 'Auto', help: 'Pixels, fill, or a share of a box that has a height.', group: 'style', notOnRoot: true },
   { key: 'margin', label: 'Space around', type: 'number', optional: true, placeholder: '0', group: 'style', notOnRoot: true },
   { key: 'radius', label: 'Rounded corners', type: 'number', optional: true, placeholder: 'Usual', group: 'style', notOnRoot: true },
   {

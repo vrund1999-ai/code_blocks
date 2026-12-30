@@ -1,5 +1,5 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { useMemo, useState, type ReactNode, useRef } from 'react';
+import { useMemo, useState, type ReactNode, useRef, type CSSProperties } from 'react';
 import { wantsBrowserMenu } from '../app/contextMenuStore';
 import { ELEMENT_DEFS } from '../model/elements';
 import { selectedElementIds, useProjectStore } from '../model/projectStore';
@@ -16,11 +16,14 @@ function DesignNode({
   el,
   isRoot,
   fixedWidth,
+  size,
   children,
 }: {
   el: UIElement;
   isRoot: boolean;
   fixedWidth: boolean;
+  /** A share or “fill” size, which the wrapper takes in the element's place. */
+  size: CSSProperties;
   children: ReactNode;
 }) {
   const { draggingIds } = useDesignDnd();
@@ -41,6 +44,7 @@ function DesignNode({
         drop.setNodeRef(node);
       }}
       data-el-id={el.id}
+      style={size}
       className={[
         'el-wrap',
         `el-wrap-${el.type}`,
@@ -193,8 +197,8 @@ export function DesignCanvas() {
 
   const hooks = useMemo<DesignHooks>(
     () => ({
-      wrap: (el, isRoot, content, fixedWidth) => (
-        <DesignNode key={el.id} el={el} isRoot={isRoot} fixedWidth={fixedWidth}>
+      wrap: (el, isRoot, content, fixedWidth, size) => (
+        <DesignNode key={el.id} el={el} isRoot={isRoot} fixedWidth={fixedWidth} size={size}>
           {content}
         </DesignNode>
       ),

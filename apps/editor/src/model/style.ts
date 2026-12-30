@@ -19,9 +19,35 @@ export const FONTS: Record<string, string | undefined> = {
   handwriting: "'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive",
 };
 
+/** A size that depends on the room around: a share of it (“50%”) or what's left (“fill”). */
+export function flexibleSize(v: unknown): 'fill' | `${number}%` | undefined {
+  const s = toText(v).trim().toLowerCase();
+  if (s === 'fill') return 'fill';
+  const share = /^(\d+(?:\.\d+)?)\s*%$/.exec(s);
+  return share && Number(share[1]) > 0 ? `${Number(share[1])}%` : undefined;
+}
+
+/** Whether a typed size means something: empty, pixels, a share or “fill”. */
+export const isSize = (v: unknown) => toText(v).trim() === '' || /^\d+(\.\d+)?$/.test(toText(v).trim()) || flexibleSize(v) !== undefined;
+
+/**
+ * The CSS of shares and “fill”. It depends on which way the box around lays
+ * things out: along a row, “fill” is the width that's left; down a column, the height.
+ */
+export function flexibleStyle(p: Record<string, unknown>, inRow: boolean): CSSProperties {
+  const style: CSSProperties = {};
+  const width = flexibleSize(p.width);
+  const height = flexibleSize(p.height);
+  if (width === 'fill') Object.assign(style, inRow ? { flex: '1 1 0' } : { width: '100%' }, { minWidth: 0 });
+  else if (width) Object.assign(style, { width, minWidth: 0 }, inRow ? { flex: '0 1 auto' } : {});
+  if (height === 'fill') Object.assign(style, inRow ? { alignSelf: 'stretch' } : { flex: '1 0 auto' });
+  else if (height) style.height = height;
+  return style;
+}
+
 /** A size in pixels, or undefined when it's left empty (automatic). */
 function px(v: unknown, zeroIsAuto: boolean): number | undefined {
-  if (v === '' || v === null || v === undefined) return undefined;
+  if (v === '' || v === null || v === undefined || flexibleSize(v)) return undefined;
   const n = toNumber(v);
   if (n < 0 || (zeroIsAuto && n === 0)) return undefined;
   return n;
@@ -32,7 +58,12 @@ function px(v: unknown, zeroIsAuto: boolean): number | undefined {
  * settings are left out, so the element keeps its usual look. The screen
  * itself only takes a font: its size and spacing come from the device frame.
  */
-export function elementStyle(p: Record<string, unknown>, isRoot = false): CSSProperties {
+export function elementStyle(
+  p: Record<string, unknown>,
+  isRoot = false,
+  /** Shares and “fill”: inside a row, down a column, or ('wrapped') filling a wrapper that has them. */
+  place: 'row' | 'column' | 'wrapped' = 'column',
+): CSSProperties {
   const style: CSSProperties = {};
   const font = FONTS[toText(p.font)];
   if (font) style.fontFamily = font;
@@ -51,6 +82,14 @@ export function elementStyle(p: Record<string, unknown>, isRoot = false): CSSPro
   if (margin !== undefined) style.margin = margin;
   if (radius !== undefined) style.borderRadius = radius;
   if (shadow) style.boxShadow = shadow;
+  // Colours a *Set style* block can put on any element.
+  if (toText(p.color)) style.color = toText(p.color);
+  if (toText(p.background)) style.background = toText(p.background);
+  if (place !== 'wrapped') Object.assign(style, flexibleStyle(p, place === 'row'));
+  else {
+    if (flexibleSize(p.width)) Object.assign(style, { width: '100%', minWidth: 0 });
+    if (flexibleSize(p.height)) Object.assign(style, { flex: '1 0 auto' });
+  }
   return style;
 }
 

@@ -44,6 +44,42 @@ export const actionNodes: NodeDef[] = [
     },
   },
   {
+    type: 'action.setStyle',
+    category: 'actions',
+    label: 'Set style',
+    description: 'Changes how an element looks while the app runs: its size, colours, corners, shadow or font.',
+    inputs: [
+      ...flow,
+      { id: 'value', label: 'Value', kind: 'data', valueType: 'any', inline: { type: 'text', default: '', placeholder: 'e.g. 50% or #ff0000' } },
+    ],
+    outputs: [execOut],
+    configFields: [
+      { key: 'element', label: 'Element', type: 'element' },
+      {
+        key: 'style',
+        label: 'Change',
+        type: 'select',
+        default: 'background',
+        options: [
+          { value: 'background', label: 'Background colour' },
+          { value: 'color', label: 'Text colour' },
+          { value: 'width', label: 'Width' },
+          { value: 'height', label: 'Height' },
+          { value: 'margin', label: 'Space around' },
+          { value: 'radius', label: 'Rounded corners' },
+          { value: 'shadow', label: 'Shadow (none, soft, medium, strong)' },
+          { value: 'font', label: 'Font (sans, serif, mono, rounded, handwriting)' },
+        ],
+      },
+    ],
+    sentence: (c, n) => `Set a style of ${pick(n.element(c.element), 'an element')}`,
+    validate: (c) => (c.element ? null : 'This “Set style” block has no element picked.'),
+    async execute(ctx) {
+      // An empty value goes back to how the element usually looks.
+      ctx.host.setElementProp(String(ctx.config.element), String(ctx.config.style), toText(await ctx.input('value')).trim());
+    },
+  },
+  {
     type: 'action.setVisible',
     category: 'actions',
     label: 'Show / hide',

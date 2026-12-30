@@ -453,7 +453,7 @@ Themes included:
 | EL-7 | Icon | ✅ | 2026-12-28 | [#80](https://github.com/vrund1999-ai/code_blocks/pull/80) |
 | EL-8 | More styling options | ✅ | 2026-11-12 | [#14](https://github.com/vrund1999-ai/code_blocks/pull/14) |
 | EL-9 | Themes | ✅ | 2026-11-16 | [#55](https://github.com/vrund1999-ai/code_blocks/pull/55) |
-| EL-10 | Fill / % sizes and style blocks | ⬜ | | |
+| EL-10 | Fill / % sizes and style blocks | ✅ | 2026-12-30 | [#100](https://github.com/vrund1999-ai/code_blocks/pull/100) |
 | EL-11 | Fewer grid columns on narrow screens | ✅ | 2026-12-24 | [#70](https://github.com/vrund1999-ai/code_blocks/pull/70) |
 | EL-12 | Reuse a theme in other projects | ✅ | 2026-12-30 | [#98](https://github.com/vrund1999-ai/code_blocks/pull/98) |
 
@@ -514,4 +514,4 @@ Themes included:
 
 ---
 
-**Totals:** 82 / 92 done · 0 in progress
+**Totals:** 83 / 92 done · 0 in progress

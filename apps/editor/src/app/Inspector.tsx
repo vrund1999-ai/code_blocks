@@ -2,6 +2,7 @@ import { CATEGORIES, getNodeDef, inputPins } from '@code-blocks/engine/registry'
 import { canPauseAt } from '../logic/canPauseAt';
 import { toggleBreakpoint, useDebugStore } from '../runtime/debugStore';
 import { ELEMENT_DEFS, type PropField } from '../model/elements';
+import { isSize } from '../model/style';
 import { selectedElementIds, useProjectStore } from '../model/projectStore';
 import { useMemo } from 'react';
 import { isRecord, toList } from '@code-blocks/engine/convert';
@@ -156,6 +157,28 @@ function PropEditor({ el, field }: { el: UIElement; field: PropField }) {
             value={String(value ?? 0)}
             onChange={(e) => set({ kind: 'static', value: Number(e.target.value) })}
           />
+        );
+        break;
+      case 'size':
+        editor = (
+          <>
+            <input
+              className="field-input"
+              aria-label={field.label}
+              placeholder={field.placeholder}
+              value={String(value ?? '')}
+              onChange={(e) => {
+                const typed = e.target.value;
+                // Pixels are kept as a number, as before.
+                set({ kind: 'static', value: /^\d+$/.test(typed) ? Number(typed) : typed });
+              }}
+            />
+            {!isSize(value) && (
+              <div className="hint warn" role="status">
+                ⚠ Type a number, a share like 50%, or fill.
+              </div>
+            )}
+          </>
         );
         break;
       case 'select':
