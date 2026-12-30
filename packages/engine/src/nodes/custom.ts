@@ -37,6 +37,15 @@ export function blockParams(config: Record<string, unknown>): BlockParam[] {
 /** The type of what the block gives back, or undefined when it gives nothing. */
 export const resultType = (config: Record<string, unknown>) => (isType(config.result) ? config.result : undefined);
 
+/** Whether a definition makes a value block: no white arrows, worked out when its result is needed. */
+export const isValueBlock = (define: Record<string, unknown>) => define.use === 'value';
+
+/** The block type that runs a definition. */
+export const callType = (define: Record<string, unknown>) => (isValueBlock(define) ? 'custom.value' : 'custom.call');
+
+/** Whether a block runs one of the user's own blocks. */
+export const isCall = (type: string) => type === 'custom.call' || type === 'custom.value';
+
 export const blockName = (config: Record<string, unknown>) =>
   (typeof config.name === 'string' && config.name.trim()) || 'My block';
 
@@ -78,12 +87,14 @@ export function syncCalls(graph: LogicGraph): void {
   const pins = new Map<string, Set<string>>();
   for (const [id, d] of defines) pins.set(id, new Set(blockParams(d.config).map((p) => paramPinId(p.id))));
   for (const call of graph.nodes) {
-    if (call.type !== 'custom.call' || call.config.block === undefined) continue;
+    if (!isCall(call.type) || call.config.block === undefined) continue;
     const define = defines.get(String(call.config.block));
     if (!define) {
       delete call.config.block;
       continue;
     }
+    // “Used as” changed: the calls turn into the other kind of block.
+    if (call.type !== callType(define.config)) call.type = callType(define.config);
     const next = callConfig(define.id, define.config);
     const before = blockParams(call.config);
     for (const old of before) {
@@ -95,9 +106,11 @@ export function syncCalls(graph: LogicGraph): void {
   }
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const gone = (nodeId: string, pin: string) => {
+    // A value block has no white arrows.
+    if ((pin === 'in' || pin === 'next') && byId.get(nodeId)?.type === 'custom.value') return true;
     if (pin.startsWith('p_')) return pins.has(nodeId) && !pins.get(nodeId)!.has(pin);
     const node = byId.get(nodeId);
-    return pin === 'result' && node?.type === 'custom.call' && node.config.block !== undefined && !resultType(node.config);
+    return pin === 'result' && !!node && isCall(node.type) && node.config.block !== undefined && !resultType(node.config);
   };
   const edges = graph.edges.filter((e) => !gone(e.source, e.sourcePin) && !gone(e.target, e.targetPin));
   if (edges.length !== graph.edges.length) graph.edges = edges;
@@ -115,11 +128,22 @@ export const customNodes: NodeDef[] = [
     configFields: [
       { key: 'name', label: 'Name', type: 'text', default: 'My block' },
       { key: 'inputs', label: 'Inputs', type: 'params', default: [] },
+      {
+        key: 'use',
+        label: 'Used as',
+        type: 'select',
+        default: 'step',
+        options: [
+          { value: 'step', label: 'A step' },
+          { value: 'value', label: 'A value' },
+        ],
+      },
       { key: 'result', label: 'Gives back', type: 'select', default: 'none', options: [{ value: 'none', label: 'Nothing' }, ...PARAM_TYPES] },
     ],
     sentence: (c) => `Define “${blockName(c)}”`,
     validate: (c) => {
       if (typeof c.name === 'string' && !c.name.trim()) return 'Give this block a name.';
+      if (isValueBlock(c) && !resultType(c)) return `“${blockName(c)}” is used as a value, so pick what it gives back.`;
       const seen = new Set<string>();
       for (const p of blockParams(c)) {
         const name = p.name.trim().toLowerCase();
@@ -168,6 +192,30 @@ export const customNodes: NodeDef[] = [
       const given = await ctx.callBlock(String(ctx.config.block), args);
       const type = resultType(ctx.config);
       if (type) ctx.setOutputs({ result: coerceTo(type, given ?? '') });
+    },
+  },
+  {
+    type: 'custom.value',
+    category: 'custom',
+    hidden: true,
+    label: 'My value',
+    title: blockName,
+    description: 'Works out a value with one of your own blocks.',
+    inputs: [],
+    dynamicInputs: (config) => paramPins(config, true),
+    outputs: [],
+    dynamicOutputs: (config) => {
+      const type = resultType(config);
+      return type ? [{ id: 'result', label: 'Result', kind: 'data', valueType: type }] : [];
+    },
+    configFields: [],
+    sentence: (c) => `“${blockName(c)}”`,
+    validate: (c) => (c.block ? null : `“${blockName(c)}” isn’t defined any more. Delete this block, or bring its definition back.`),
+    async evaluate(ctx) {
+      const args: Record<string, unknown> = {};
+      for (const p of blockParams(ctx.config)) args[paramPinId(p.id)] = coerceTo(p.type, await ctx.input(paramPinId(p.id)));
+      const given = await ctx.callBlock(String(ctx.config.block), args);
+      return { result: coerceTo(resultType(ctx.config) ?? 'text', given ?? '') };
     },
   },
 ];

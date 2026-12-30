@@ -4,7 +4,7 @@
 
 import type { AppSpec, SpecColumn, SpecElement, SpecSetting, SpecTable } from '@code-blocks/engine/appSpec';
 import { coerceTo, isRecord } from '@code-blocks/engine/convert';
-import { blockParams, callConfig, PARAM_TYPES, type BlockParam } from '@code-blocks/engine/nodes/custom';
+import { blockParams, callConfig, callType, isCall, PARAM_TYPES, type BlockParam } from '@code-blocks/engine/nodes/custom';
 import { canConnect, defaultConfig, findPin, getNodeDef, inputPins, outputPins } from '@code-blocks/engine/registry';
 import { parseProject } from '@code-blocks/engine/project';
 import { COLUMN_TYPES, ROW_ID, type DataTable } from '@code-blocks/engine/tables';
@@ -99,10 +99,13 @@ export function applyBlockSettings(node: GraphNode, list: SpecSetting[], refs: R
   let skipped = 0;
   const settings = new Map(list.map((s) => [s.key, s.value]));
   const called = settings.get('block');
-  if (node.type === 'custom.call' && called !== undefined) {
+  if (isCall(node.type) && called !== undefined) {
     settings.delete('block');
     const define = refs.define(called);
-    if (define) Object.assign(config, callConfig(define.id, define.config));
+    if (define) {
+      node.type = callType(define.config);
+      Object.assign(config, callConfig(define.id, define.config));
+    }
     else skipped++;
   }
   for (const f of def.configFields) {
@@ -152,7 +155,7 @@ export function applyBlockSettings(node: GraphNode, list: SpecSetting[], refs: R
 
 /** Definitions first and calls last, as a call takes its inputs from its definition. */
 export function inDefiningOrder<T extends { type: string }>(blocks: T[]): T[] {
-  const rank = (b: T) => (b.type === 'custom.define' ? 0 : b.type === 'custom.call' ? 2 : 1);
+  const rank = (b: T) => (b.type === 'custom.define' ? 0 : isCall(b.type) ? 2 : 1);
   return [...blocks].sort((a, b) => rank(a) - rank(b));
 }
 

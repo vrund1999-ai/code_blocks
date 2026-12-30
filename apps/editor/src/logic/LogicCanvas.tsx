@@ -16,7 +16,7 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { callConfig } from '@code-blocks/engine/nodes/custom';
+import { blockName, callConfig, callType } from '@code-blocks/engine/nodes/custom';
 import { CATEGORIES, canConnect, defaultConfig, findPin, getNodeDef, type BlockSuggestion } from '@code-blocks/engine/registry';
 import { isMenuKey, wantsBrowserMenu } from '../app/contextMenuStore';
 import { useProjectStore } from '../model/projectStore';
@@ -56,6 +56,13 @@ export function LogicCanvas() {
   const [selectedEdges, setSelectedEdges] = useState<Set<string>>(new Set());
 
   const notes = graph.notes ?? NO_NOTES;
+  const ownBlocks = useMemo(
+    () =>
+      graph.nodes
+        .filter((n) => n.type === 'custom.define')
+        .map((n) => ({ def: { ...getNodeDef(callType(n.config))!, label: blockName(n.config) }, config: callConfig(n.id, n.config) })),
+    [graph.nodes],
+  );
   // A comment just added here, to be selected once it is on the graph.
   const pickNext = useRef('');
 
@@ -375,7 +382,7 @@ export function LogicCanvas() {
     const pos = rf.screenToFlowPosition(suggest.client);
     // Put the new block on the far side of the drop point, so the wire stays short.
     const position = suggest.side === 'out' ? { x: pos.x + 10, y: pos.y - 30 } : { x: pos.x - 250, y: pos.y - 30 };
-    addWiredNode(s.def.type, position, { nodeId: suggest.nodeId, pinId: suggest.pin.id, side: suggest.side }, s.pin.id, s.pin.kind);
+    addWiredNode(s.def.type, position, { nodeId: suggest.nodeId, pinId: suggest.pin.id, side: suggest.side }, s.pin.id, s.pin.kind, s.config);
     setSuggest(null);
   };
 
@@ -387,7 +394,7 @@ export function LogicCanvas() {
     // "custom.call:<id>" is one of the user's own blocks.
     const [kind, defineId] = type.split(':');
     const define = defineId ? useProjectStore.getState().project.graph.nodes.find((n) => n.id === defineId) : undefined;
-    addNode(kind, { x: pos.x - 20, y: pos.y - 20 }, define && callConfig(define.id, define.config));
+    addNode(define ? callType(define.config) : kind, { x: pos.x - 20, y: pos.y - 20 }, define && callConfig(define.id, define.config));
   };
 
   // Right-click menus. Text fields on blocks keep the browser's own.
@@ -509,7 +516,7 @@ export function LogicCanvas() {
         )}
       </div>
       {explaining && <ExplainDialog selected={explaining} onClose={() => setExplaining(null)} />}
-      {suggest && <BlockSuggestMenu request={suggest} onPick={pickSuggestion} onClose={closeSuggest} />}
+      {suggest && <BlockSuggestMenu request={suggest} own={ownBlocks} onPick={pickSuggestion} onClose={closeSuggest} />}
       {graph.nodes.length === 0 && notes.length === 0 && (
         <div className="logic-empty">
           <h2>Make your app do things</h2>
