@@ -40,7 +40,9 @@ function LogicPreview() {
   const running = useRuntimeStore((s) => s.running);
   const runScreen = useRuntimeStore((s) => s.screenId);
   const screenId = useProjectStore((s) => s.activeScreenId);
-  const [open, setOpen] = useState(true);
+  // On a narrow window the preview would leave no room for the blocks, so it
+  // starts hidden, and opens over them.
+  const [open, setOpen] = useState(() => window.matchMedia('(min-width: 1101px)').matches);
   // Asking to see a server run's steps brings back a hidden Run log.
   const source = useRunLog((s) => s.source);
   useEffect(() => {

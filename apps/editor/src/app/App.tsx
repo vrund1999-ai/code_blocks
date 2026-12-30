@@ -14,6 +14,7 @@ import { Inspector } from './Inspector';
 import { ScreensPanel, VariablesPanel } from './SidePanels';
 import { Toolbar } from './Toolbar';
 import { offerTutorialOnce, Tutorial } from './Tutorial';
+import { longPressAsRightClick } from './longPress';
 
 // The Logic tab, with React Flow, is loaded on its own: once the editor is
 // open, or right away when it's opened first.
@@ -111,6 +112,7 @@ function GlobalToasts() {
 export function App() {
   useBootAndAutosave();
   useShortcuts();
+  useEffect(() => longPressAsRightClick(), []);
   const tab = useProjectStore((s) => s.tab);
   const ready = useSaveStore((s) => s.ready);
   useEffect(() => {
