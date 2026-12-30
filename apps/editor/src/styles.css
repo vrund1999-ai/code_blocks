@@ -2959,3 +2959,65 @@ a.icon-btn {
 .thumb-spacer {
   min-height: 8px;
 }
+
+/* Tablets and narrow windows: slimmer side panels, and the preview over the blocks. */
+@media (max-width: 1100px) {
+  /* Below the canvas's own buttons, which need the whole first row. */
+  .preview-tab {
+    top: 56px;
+  }
+  .sidebar {
+    width: 200px;
+  }
+  .inspector {
+    width: 240px;
+  }
+  .logic-preview {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    z-index: 6;
+    max-width: 100%;
+    box-shadow: var(--shadow, 0 0 16px rgba(0, 0, 0, 0.18));
+  }
+}
+/* Fingers: things to press are bigger, and holding one opens its menu rather than selecting text. */
+@media (pointer: coarse) {
+  .menu-item,
+  .node-item,
+  .btn,
+  .icon-btn,
+  .tab {
+    min-height: 40px;
+  }
+  .icon-btn {
+    min-width: 40px;
+  }
+  .design-canvas,
+  .logic-canvas,
+  .sidebar {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .sidebar input,
+  .logic-canvas input,
+  .logic-canvas textarea,
+  .design-canvas input,
+  .design-canvas textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  /* A pin keeps its size, with a wider spot around it to start a wire from. */
+  .react-flow__handle.pin-data::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+    border-radius: 50%;
+  }
+  .react-flow__handle.pin-exec {
+    width: 22px;
+    height: 24px;
+  }
+}
