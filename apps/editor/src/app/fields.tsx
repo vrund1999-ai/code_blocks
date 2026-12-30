@@ -2,7 +2,7 @@ import { blockParams, PARAM_TYPES, type BlockParam } from '@code-blocks/engine/n
 import { recordFields, type RecordField } from '@code-blocks/engine/nodes/records';
 import type { ConfigField } from '@code-blocks/engine/types';
 import { newId, nextName } from '../model/factory';
-import { useProjectStore } from '../model/projectStore';
+import { useNamedParts } from '../model/useNamedParts';
 import { allElements } from '../model/tree';
 import { ELEMENT_DEFS } from '../model/elements';
 import { useMemo } from 'react';
@@ -19,7 +19,7 @@ export function ConfigFieldInput({
   onChange(v: unknown): void;
   compact?: boolean;
 }) {
-  const project = useProjectStore((s) => s.project);
+  const project = useNamedParts();
   const cls = `field-input ${compact ? 'nodrag nowheel compact' : ''}`;
 
   const elements = useMemo(

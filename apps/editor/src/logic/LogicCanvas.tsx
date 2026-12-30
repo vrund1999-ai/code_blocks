@@ -39,6 +39,8 @@ const NO_NOTES: GraphNote[] = [];
 // Data wires show their live value while the app runs.
 const edgeTypes = { value: ValueEdge };
 
+/** How many blocks a graph has before the ones off screen are left out. */
+const LARGE_GRAPH = 150;
 export function LogicCanvas() {
   const graph = useProjectStore((s) => s.project.graph);
   const selection = useProjectStore((s) => s.selection);
@@ -56,6 +58,11 @@ export function LogicCanvas() {
   const [selectedEdges, setSelectedEdges] = useState<Set<string>>(new Set());
 
   const notes = graph.notes ?? NO_NOTES;
+  // Looked up by id: the minimap asks for every block each time it draws.
+  const blockColors = useMemo(
+    () => new Map(graph.nodes.map((n) => [n.id, CATEGORIES.find((c) => c.id === getNodeDef(n.type)?.category)?.color])),
+    [graph.nodes],
+  );
   const ownBlocks = useMemo(
     () =>
       graph.nodes
@@ -85,13 +92,12 @@ export function LogicCanvas() {
             ? { zIndex: -1001, style: { pointerEvents: 'none' as const }, dragHandle: '.note-header' }
             : {}),
         })),
-        ...graph.nodes.map((gn) => ({
-          ...(prevById.get(gn.id) ?? {}),
-          id: gn.id,
-          type: 'block',
-          position: gn.position,
-          data: {},
-        })),
+        // A block that hasn't moved keeps its object, so React Flow leaves it alone.
+        ...graph.nodes.map((gn) => {
+          const was = prevById.get(gn.id);
+          if (was?.type === 'block' && was.position.x === gn.position.x && was.position.y === gn.position.y) return was;
+          return { ...was, id: gn.id, type: 'block', position: gn.position, data: was?.data ?? {} };
+        }),
       ];
       return picked ? all.map((n) => ({ ...n, selected: n.id === picked })) : all;
     });
@@ -475,6 +481,8 @@ export function LogicCanvas() {
         }}
         minZoom={0.2}
         maxZoom={1.5}
+        // A big graph keeps only what's on screen in the page, so editing stays quick.
+        onlyRenderVisibleElements={graph.nodes.length > LARGE_GRAPH}
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
         <Controls showInteractive={false} />
@@ -486,9 +494,7 @@ export function LogicCanvas() {
             if (note?.color) return `var(--note-${note.color})`;
             if (n.type === 'note') return '#ffe066';
             if (n.type === 'frame') return 'rgba(134, 142, 150, 0.2)';
-            const gn = graph.nodes.find((x) => x.id === n.id);
-            const def = gn && getNodeDef(gn.type);
-            return CATEGORIES.find((c) => c.id === def?.category)?.color ?? '#adb5bd';
+            return blockColors.get(n.id) ?? '#adb5bd';
           }}
         />
       </ReactFlow>
