@@ -290,3 +290,33 @@ describe('the steps kept with a run', () => {
     expect(run.steps.at(-1)!.nodeId).toBe(ids.at(-1));
   });
 });
+
+describe('copies of the server sharing a database', () => {
+  const ticking = { ...project, graph: { nodes: [node('t', 'server.schedule', { every: 'minutes', amount: 15 })], edges: [] } } as never;
+
+  const copies = () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 13, 10, 7) });
+    const db = openDatabase(':memory:');
+    const make = () => new Workflows({ deployments: new SqliteDeployments(db), store: new MemoryStore(), rows: new SqliteRowStore(db) });
+    const one = make();
+    const two = make();
+    one.start();
+    one.deploy('p1', ticking);
+    two.start();
+    const ran = () => [one.runs('p1').length, two.runs('p1').length];
+    return { one, two, ran };
+  };
+
+  it('run each scheduled time once between them', async () => {
+    const { ran } = copies();
+    await vi.advanceTimersByTimeAsync(38 * 60_000); // 10:15, 10:30, 10:45
+    expect(ran()[0] + ran()[1]).toBe(3);
+  });
+
+  it('stop running what another one undeployed', async () => {
+    const { one, ran } = copies();
+    one.undeploy('p1');
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(ran()).toEqual([0, 0]);
+  });
+});

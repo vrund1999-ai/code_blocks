@@ -228,9 +228,13 @@ export class Workflows {
         const due = nextRunAt(schedule, after);
         const timer = setTimeout(() => {
           timers.splice(timers.indexOf(timer), 1);
+          // Another server sharing the database may have undeployed or redeployed it.
+          const current = this.opts.deployments.get(d.projectId);
+          if (!current) return this.disarm(d.projectId);
+          if (current.deployedAt !== d.deployedAt) return this.arm(current);
           // Count from when it was due, in case the timer fired a moment early.
           wait(new Date(Math.max(Date.now(), due.getTime())));
-          if (this.busy.has(key)) return;
+          if (this.busy.has(key) || !this.opts.deployments.claim(d.projectId, node.id, due.getTime())) return;
           this.busy.add(key);
           void this.runAll(d, [{ node }], { time: due.toISOString() }, trigger, false).finally(() => this.busy.delete(key));
         }, due.getTime() - Date.now());
