@@ -3,7 +3,7 @@ import { toBool, toList, toNumber, toText } from '@code-blocks/engine/convert';
 import { cardValue, type CardItem } from './cards';
 import { dateInputValue, dateLimits, dropdownChoices, fitDate, fitNumber, gridColumns, linkHref, numberLimits } from '../model/elements';
 import { findIcon } from '../model/icons';
-import { elementStyle, hasFixedWidth } from '../model/style';
+import { elementStyle, flexibleStyle, hasFixedWidth } from '../model/style';
 import { themeStyle } from '../model/theme';
 import { useProjectStore } from '../model/projectStore';
 import type { UIElement } from '../model/types';
@@ -19,11 +19,14 @@ export type RenderMode = 'design' | 'static' | 'run';
 
 export interface DesignHooks {
   /** `fixedWidth`: the element has a width set, so its wrapper shouldn't fill a row. */
-  wrap(el: UIElement, isRoot: boolean, content: ReactNode, fixedWidth: boolean): ReactNode;
+  /** `size`: the element's share or “fill” size, for its wrapper to take. */
+  wrap(el: UIElement, isRoot: boolean, content: ReactNode, fixedWidth: boolean, size: CSSProperties): ReactNode;
   dropIndex(containerId: string): number | null;
 }
 
 const CardContext = createContext<CardItem | null>(null);
+/** Whether the box around lays its children side by side. */
+const RowContext = createContext(false);
 
 /** Resolve an element's props: logic overrides > variable / item bindings > static values. */
 function useResolvedProps(el: UIElement, mode: RenderMode, card: CardItem | null): Record<string, unknown> {
@@ -66,6 +69,7 @@ export function ElementView({
   isRoot?: boolean;
 }) {
   const card = useContext(CardContext);
+  const inRow = useContext(RowContext);
   const p = useResolvedProps(el, mode, card);
   // Lists with a *When list item clicked* block let their items be clicked.
   const cardClickable = useProjectStore((s) =>
@@ -76,7 +80,7 @@ export function ElementView({
 
   const run = mode === 'run';
   // Size, spacing and look settings shared by every element.
-  const box = elementStyle(p, isRoot);
+  const box = elementStyle(p, isRoot, design ? 'wrapped' : inRow ? 'row' : 'column');
   let content: ReactNode;
 
   switch (el.type) {
@@ -490,7 +494,7 @@ export function ElementView({
       onMouseLeave: () => fireHover(el.id, 'leave', cardInfo),
     });
   }
-  return <>{design ? design.wrap(el, isRoot, content, !isRoot && hasFixedWidth(p)) : content}</>;
+  return <>{design ? design.wrap(el, isRoot, content, !isRoot && hasFixedWidth(p), isRoot ? {} : flexibleStyle(p, inRow)) : content}</>;
 }
 
 /** A box's (or List card's) children, with the drop indicator where a drag would land. */
@@ -502,7 +506,7 @@ function childViews(el: UIElement, mode: RenderMode, design: DesignHooks | undef
     kids.push(<ElementView key={c.id} el={c} mode={mode} design={design} />);
   });
   if (drop === el.children.length) kids.push(bar);
-  return kids;
+  return <RowContext.Provider value={row}>{kids}</RowContext.Provider>;
 }
 
 /** Renders a whole screen of the app, plus run-mode toasts. */
