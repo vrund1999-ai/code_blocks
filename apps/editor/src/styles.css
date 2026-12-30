@@ -2824,3 +2824,34 @@ a.icon-btn {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Themes of your own (EL-12). */
+.saved-themes {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.saved-themes li {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.saved-themes .theme-preset {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.saved-themes .icon-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 10px;
+  padding: 0 4px;
+}
+.save-theme {
+  display: flex;
+  gap: 6px;
+}

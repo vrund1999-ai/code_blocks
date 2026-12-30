@@ -125,7 +125,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | EL-9 | App-wide themes (colours, fonts) | P2 | Shipped: a project can have a `theme` (main colour, background, text colour, font, corners), set under *App theme* in Settings while nothing is selected, with six ready-made themes. It reaches the app as `--app-*` CSS variables; buttons pick a readable label colour, and the panel warns when the text is hard to read on the background. New Texts and Boxes have no colour of their own so they follow it; format version 3 takes the old default grey and white off older files |
 | EL-10 | Sizes as a share of the space (%, fill) and blocks that change an element's style while running | P3 | Follow-up to EL-8, which only takes pixel sizes set in the designer |
 | EL-11 | Fewer grid columns on narrow screens | P3 | Shipped: a grid's *Phone columns* and a List's *Phone cards per row* apply when the app is narrower than 500px; left empty, nothing changes |
-| EL-12 | Reuse a theme in other projects | P3 | Follow-up to EL-9: save a theme of your own next to the ready-made ones, so it can be picked in any project |
+| EL-12 | Reuse a theme in other projects | P3 | Shipped: *＋ Save this theme* keeps up to 12 named themes next to the ready-made ones. They're kept in the browser, not on the account |
 
 ## 5. Logic blocks
 | ID | Item | Priority | Notes |
