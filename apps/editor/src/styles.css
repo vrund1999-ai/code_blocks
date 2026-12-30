@@ -3021,3 +3021,76 @@ a.icon-btn {
     height: 24px;
   }
 }
+
+.phone-bar,
+.drawer-scrim {
+  display: none;
+}
+/* Phones: the toolbar wraps, and the side panels are drawers. */
+@media (max-width: 767px) {
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  /* A menu opened from anywhere along the toolbar spans the screen. */
+  .toolbar .menu {
+    position: fixed;
+    top: 108px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+  .phone-bar {
+    display: flex;
+    gap: 8px;
+    padding: 8px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    z-index: 19;
+  }
+  .phone-bar > .btn {
+    flex: 1;
+    min-height: 40px;
+  }
+  .phone-bar > [aria-pressed='true'] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .workspace {
+    position: relative;
+  }
+  .sidebar,
+  .inspector {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: min(300px, 85%);
+    z-index: 12;
+    display: none;
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.2);
+  }
+  .sidebar {
+    left: 0;
+  }
+  .inspector {
+    right: 0;
+  }
+  .drawer-left .sidebar,
+  .drawer-right .inspector {
+    display: block;
+  }
+  .drawer-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 11;
+    border: none;
+    background: rgba(0, 0, 0, 0.25);
+  }
+  /* The bar stays above the scrim, so the same button closes its panel. */
+  .phone-bar {
+    position: relative;
+  }
+  .data-area {
+    padding: 12px;
+  }
+}

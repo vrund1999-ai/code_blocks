@@ -15,6 +15,7 @@ import { ScreensPanel, VariablesPanel } from './SidePanels';
 import { Toolbar } from './Toolbar';
 import { offerTutorialOnce, Tutorial } from './Tutorial';
 import { longPressAsRightClick } from './longPress';
+import { PhoneBar, useDrawer } from './PhoneBar';
 
 // The Logic tab, with React Flow, is loaded on its own: once the editor is
 // open, or right away when it's opened first.
@@ -115,6 +116,7 @@ export function App() {
   useEffect(() => longPressAsRightClick(), []);
   const tab = useProjectStore((s) => s.tab);
   const ready = useSaveStore((s) => s.ready);
+  const [drawer, setDrawer] = useDrawer();
   useEffect(() => {
     if (!ready) return;
     void loadLogic();
@@ -130,7 +132,7 @@ export function App() {
     );
   }
   return (
-    <div className="app">
+    <div className={drawer ? `app drawer-${drawer}` : 'app'}>
       <Toolbar />
       {tab === 'design' ? (
         <DesignDnd>
@@ -152,6 +154,7 @@ export function App() {
           <LogicWorkspace />
         </Suspense>
       )}
+      <PhoneBar drawer={drawer} onPick={setDrawer} />
       <GlobalToasts />
       <ContextMenu />
       <Tutorial />

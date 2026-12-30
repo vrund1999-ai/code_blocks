@@ -101,6 +101,7 @@ On a first visit, a short **tutorial** walks through building an app with a butt
 - **Download as a web page:** from the Projects menu, one HTML file that runs the app by itself. Data tables and server workflows need the server, so they don’t work in it.
 - **Value blocks of your own:** set *Define block* to be used as a value and it has no white arrows. Your blocks are also offered when a wire is dropped on empty space, and a step that reads a value from outside its block is flagged.
 - **Tablets:** hold a finger on an element or block for its menu. In narrower windows the side panels slim down and the Logic tab’s preview opens over the blocks.
+- **Phones:** the toolbar wraps and the side panels open as drawers from a bar at the bottom.
 - **Sizes and styles:** Width and Height take pixels, a share like `50%`, or `fill`; the *Set style* block changes an element’s size, colours and other looks while the app runs.
 - **All projects:** the Projects menu has a gallery with a picture of each app’s first screen, searchable by name.
 - **Your own themes:** *＋ Save this theme* keeps the current colours, font and corners under a name, to use in any project in the same browser.

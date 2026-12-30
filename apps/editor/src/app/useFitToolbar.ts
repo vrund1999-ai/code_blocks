@@ -18,6 +18,11 @@ export function useFitToolbar() {
     const fit = () => {
       const steps: number[] = [];
       bar.dataset.compact = '';
+      // On a phone the toolbar wraps instead, with every step taken (styles.css).
+      if (window.matchMedia('(max-width: 767px)').matches) {
+        bar.dataset.compact = Array.from({ length: STEPS }, (_, i) => i + 1).join(' ');
+        return;
+      }
       while (steps.length < STEPS && !fits()) {
         steps.push(steps.length + 1);
         bar.dataset.compact = steps.join(' ');
