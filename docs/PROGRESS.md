@@ -473,7 +473,7 @@ Themes included:
 | LB-9 | More events | ✅ | 2026-11-16 | [#52](https://github.com/vrund1999-ai/code_blocks/pull/52) |
 | LB-10 | Typed starting values for lists and records | ✅ | 2026-12-27 | [#77](https://github.com/vrund1999-ai/code_blocks/pull/77) |
 | LB-11 | More for custom blocks: value blocks, several results, their own page | ✅ | 2026-12-30 | [#102](https://github.com/vrund1999-ai/code_blocks/pull/102) |
-| LB-12 | Several results from a custom block | ✅ | 2026-12-30 |  |
+| LB-12 | Several results from a custom block | ✅ | 2026-12-30 | [#111](https://github.com/vrund1999-ai/code_blocks/pull/111) |
 | LB-13 | A page for each custom block | ⬜ | | |
 
 ### 6. Run mode and debugging
