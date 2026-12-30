@@ -70,7 +70,7 @@ const LogRow = memo(function LogRow({
  * block. The log of the last run stays after Stop.
  */
 export function RunLog() {
-  const { entries, dropped } = useRunLog();
+  const { entries, dropped, source } = useRunLog();
   const running = useRuntimeStore((s) => s.running);
   const nodes = useProjectStore((s) => s.project.graph.nodes);
   const names = useNameLookup();
@@ -106,6 +106,7 @@ export function RunLog() {
           </button>
         )}
       </div>
+      {open && source && <p className="log-source">From the server: {source}</p>}
       {open && (
         <ol
           ref={listRef}

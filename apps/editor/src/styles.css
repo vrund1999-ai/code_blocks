@@ -1687,6 +1687,20 @@ textarea.field-input {
 .log-value b {
   color: #212529;
 }
+.log-source {
+  margin: 0;
+  padding: 2px 12px 4px;
+  font-size: 12px;
+  color: #495057;
+}
+.server-run-steps {
+  margin-left: 18px;
+  font-size: 12px;
+}
+.server-run-steps:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .log-empty,
 .log-dropped {
   padding: 4px 12px;

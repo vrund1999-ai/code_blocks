@@ -5,9 +5,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { deploy, describeSummary, refreshDeployment, refreshRuns, undeploy, useDeployStore } from '../data/deployStore';
 import { openAccountMenu } from '../data/authStore';
-import { fingerprint, hookUrl, SERVER_OFFLINE } from '../data/serverApi';
+import { fingerprint, hookUrl, SERVER_OFFLINE, type RunRecord } from '../data/serverApi';
 import { useProjectStore } from '../model/projectStore';
-import { pushToast } from '../runtime/runtimeStore';
+import { showRunSteps } from '../runtime/runLog';
+import { pushToast, useRuntimeStore } from '../runtime/runtimeStore';
 import { SecretsSection } from './SecretsSection';
 
 function showBlock(nodeId: string) {
@@ -20,6 +21,17 @@ function showBlock(nodeId: string) {
   select({ kind: 'node', id: nodeId });
 }
 
+const time = (iso: string) => new Date(iso).toLocaleString();
+
+/** Lists a past run's blocks, with their values, in the Run log. */
+function showSteps(run: RunRecord) {
+  showRunSteps(run.steps ?? [], run.dropped ?? 0, run.error, {
+    source: `${run.trigger}, ${time(run.at)}`,
+    time: Date.parse(run.at),
+  });
+  useProjectStore.getState().setTab('logic');
+}
+
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -29,9 +41,8 @@ async function copy(text: string) {
   }
 }
 
-const time = (iso: string) => new Date(iso).toLocaleString();
-
 export function ServerMenu() {
+  const running = useRuntimeStore((s) => s.running);
   const project = useProjectStore((s) => s.project);
   const { status, summary, runs, busy, projectId, problem } = useDeployStore();
   const [open, setOpen] = useState(false);
@@ -214,6 +225,20 @@ export function ServerMenu() {
                           💬 {m}
                         </div>
                       ))}
+                      {Boolean(r.steps?.length) && (
+                        <button
+                          className="link-btn server-run-steps"
+                          // While the app runs, the Run log belongs to it.
+                          disabled={running}
+                          title={running ? 'Stop the app to see these steps.' : undefined}
+                          onClick={() => {
+                            showSteps(r);
+                            setOpen(false);
+                          }}
+                        >
+                          Show steps
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

@@ -7,13 +7,16 @@ import { formKey, hookMethod, nextRunAt, normalizeHookPath, scheduleOf, describe
 import { defaultConfig, getNodeDef } from '@code-blocks/engine/registry';
 import type { Deployment, DeploymentStore } from './deployments';
 import type { RowStore } from './rows';
-import { runGraph } from './run';
+import { runGraph, type RunStep } from './run';
 import type { SecretStore } from './secrets';
 import type { KeyValueStore } from './store';
 import type { DeployRequest } from './validate';
 
 /** Runs kept in a project's history. */
 export const MAX_HISTORY = 20;
+/** Most steps kept with each run, and most characters of each value: the history is held in memory. */
+export const MAX_STEPS_KEPT = 100;
+export const MAX_VALUE_KEPT = 300;
 
 /** What a deployed project answers to, for the editor to show. */
 export interface DeploymentSummary {
@@ -36,7 +39,20 @@ export interface RunRecord {
   error?: { nodeId: string; message: string };
   /** Messages from *Show a message* blocks. */
   messages: string[];
+  /** The blocks that ran, with the values they used (the newest MAX_STEPS_KEPT). */
+  steps: RunStep[];
+  /** How many earlier steps were left out of `steps`. */
+  dropped: number;
 }
+
+/** A long value, cut down to its start. */
+function shorten(value: unknown): unknown {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return text && text.length > MAX_VALUE_KEPT ? `${text.slice(0, MAX_VALUE_KEPT)}…` : value;
+}
+
+const shortenAll = (values: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(values).map(([key, value]) => [key, shorten(value)]));
 
 /** The outcome of every workflow a trigger started. */
 export interface WorkflowResult {
@@ -151,19 +167,25 @@ export class Workflows {
   ): Promise<WorkflowResult> {
     const at = new Date().toISOString();
     const result: WorkflowResult = { ok: true, messages: [] };
+    const steps: RunStep[] = [];
+    let dropped = 0;
     for (const { node } of blocks) {
       const run = await runGraph(
         { graph: d.graph, variables: d.variables, tables: d.tables, projectId: d.projectId, nodeId: node.id, payload },
         { store: this.opts.store, rows: this.opts.rows, secrets: this.opts.secrets, timeLimitMs: this.opts.timeLimitMs, replies },
       );
       result.messages.push(...run.messages);
+      steps.push(...run.steps.map((s) => ({ ...s, ...(s.payload ? { payload: shortenAll(s.payload) } : {}), inputs: shortenAll(s.inputs) })));
+      const extra = Math.max(0, steps.length - MAX_STEPS_KEPT);
+      steps.splice(0, extra);
+      dropped += run.dropped + extra;
       if (run.reply) result.reply = run.reply;
       if (run.error && result.ok) {
         result.ok = false;
         result.error = run.error;
       }
     }
-    this.record(d.projectId, { at, trigger, ok: result.ok, ...(result.error ? { error: result.error } : {}), messages: result.messages });
+    this.record(d.projectId, { at, trigger, ok: result.ok, ...(result.error ? { error: result.error } : {}), messages: result.messages, steps, dropped });
     return result;
   }
 

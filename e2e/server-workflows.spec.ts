@@ -131,6 +131,32 @@ test('an app sends a form to its server workflow and shows the reply', async ({ 
   allowFailedRequestErrors(consoleErrors);
 });
 
+test('a past run’s blocks and values can be read in the Run log', async ({ appNoBoot: app, seed }) => {
+  const b = helloAddress();
+  await seed(b.project);
+  await app.goto();
+  await app.openServer();
+  await app.deploy();
+  const url = (await app.serverMenu.getByLabel('Web addresses').locator('code').textContent())!;
+  await app.page.request.get(`${url}?name=Ada`);
+
+  // Hiding the preview hides the Run log; asking for the steps brings it back.
+  await app.page.keyboard.press('Escape');
+  await app.tab('Logic');
+  await app.page.getByRole('button', { name: 'Hide preview' }).click();
+  await app.openServer();
+  await app.serverMenu.getByRole('button', { name: 'Show steps' }).click();
+  await expect(app.serverMenu).toBeHidden();
+
+  const log = app.page.getByRole('region', { name: 'Run log' });
+  await expect(log).toContainText('From the server: GET /hello');
+  await expect(log.locator('.log-row').first()).toContainText('▶ When GET /hello is called');
+  await expect(log).toContainText('Answer: “Hi Ada”');
+
+  await log.getByRole('button', { name: 'Clear' }).click();
+  await expect(log).not.toContainText('From the server');
+});
+
 test('server blocks: the palette group, and settings problems shown when deploying', async ({ appNoBoot: app, seed }) => {
   const b = build('Problems');
   b.node('server.http', { path: 'two words' });

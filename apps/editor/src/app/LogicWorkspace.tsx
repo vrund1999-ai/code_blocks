@@ -3,13 +3,14 @@
 
 import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DEVICES, DeviceFrame } from '../designer/DesignCanvas';
 import { DebugBar } from '../logic/DebugBar';
 import { LogicCanvas } from '../logic/LogicCanvas';
 import { NodePalette } from '../logic/NodePalette';
 import { RunLog } from '../logic/RunLog';
 import { useProjectStore } from '../model/projectStore';
+import { useRunLog } from '../runtime/runLog';
 import { AppView } from '../runtime/Renderer';
 import { useRuntimeStore } from '../runtime/runtimeStore';
 import { Inspector } from './Inspector';
@@ -40,6 +41,11 @@ function LogicPreview() {
   const runScreen = useRuntimeStore((s) => s.screenId);
   const screenId = useProjectStore((s) => s.activeScreenId);
   const [open, setOpen] = useState(true);
+  // Asking to see a server run's steps brings back a hidden Run log.
+  const source = useRunLog((s) => s.source);
+  useEffect(() => {
+    if (source) setOpen(true);
+  }, [source]);
   if (!open) {
     return (
       <button className="preview-tab" onClick={() => setOpen(true)}>
