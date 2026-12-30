@@ -75,3 +75,25 @@ test('a Text without a colour of its own follows the theme', async ({ app }) => 
   await expect(greeting).toHaveCSS('color', rgb('#0b7285'));
   await expect(color).toContainText('Theme colour');
 });
+
+test('a theme of your own can be saved, used in another project and removed', async ({ app, page }) => {
+  const theme = app.inspector.getByRole('region', { name: 'App theme' });
+  // A ready-made theme needs no saving.
+  await expect(theme.getByRole('button', { name: '＋ Save this theme' })).toHaveCount(0);
+  await theme.getByLabel('Background').fill('#ffe3ec');
+  await theme.getByRole('button', { name: '＋ Save this theme' }).click();
+  await theme.getByLabel('Theme name').fill('Raspberry');
+  await page.keyboard.press('Enter');
+  const mine = theme.getByRole('list', { name: 'Your themes' });
+  await expect(mine.getByRole('button', { name: 'Raspberry', exact: false }).first()).toHaveAttribute('aria-pressed', 'true');
+
+  await app.waitForSave();
+  await app.loadTemplate('Counter');
+  await mine.locator('.theme-preset').click();
+  await expect(app.designCanvas.locator('.app-view')).toHaveCSS('background-color', rgb('#ffe3ec'));
+
+  await mine.getByRole('button', { name: 'Remove theme Raspberry' }).click();
+  await expect(mine).toHaveCount(0);
+  // The project keeps its colours.
+  await expect(app.designCanvas.locator('.app-view')).toHaveCSS('background-color', rgb('#ffe3ec'));
+});

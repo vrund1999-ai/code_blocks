@@ -1,5 +1,8 @@
+import { useState, type FormEvent } from 'react';
 import { STYLE_FIELDS, type PropField } from '../model/elements';
 import { useProjectStore } from '../model/projectStore';
+import { removeTheme, saveTheme, useSavedThemes } from '../model/savedThemes';
+import { pushToast } from '../runtime/runtimeStore';
 import { CORNER_OPTIONS, fullTheme, readable, THEME_PRESETS, type Theme } from '../model/theme';
 
 const FONT_OPTIONS = STYLE_FIELDS.find((f) => f.key === 'font')!.options!.filter((o) => o.value !== '');
@@ -12,6 +15,17 @@ export function ThemeSection() {
   const setTheme = useProjectStore((s) => s.setTheme);
   const t = fullTheme(theme);
   const preset = THEME_PRESETS.find((p) => same(p.theme, t));
+  const saved = useSavedThemes((s) => s.themes);
+  const savedMatch = saved.find((p) => same(p.theme, t));
+  /** The name being typed; null while not saving. */
+  const [name, setName] = useState<string | null>(null);
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name?.trim()) return;
+    if (saveTheme(name, theme)) setName(null);
+    else pushToast('Couldn’t save this theme. Remove one of your saved themes and try again.', 'error');
+  };
 
   const color = (key: 'accent' | 'background' | 'text', label: string, help?: string) => (
     <div className="prop-row">
@@ -45,6 +59,52 @@ export function ThemeSection() {
           </button>
         ))}
       </div>
+      {saved.length > 0 && (
+        <ul className="saved-themes" aria-label="Your themes">
+          {saved.map((p) => (
+            <li key={p.name}>
+              <button
+                type="button"
+                className={`theme-preset ${savedMatch === p ? 'active' : ''}`}
+                aria-pressed={savedMatch === p}
+                onClick={() => setTheme({ ...p.theme })}
+              >
+                <span className="theme-swatch" style={{ background: p.theme.background, color: p.theme.text, borderColor: p.theme.accent }}>
+                  <span style={{ background: p.theme.accent }} />
+                  Aa
+                </span>
+                {p.name}
+              </button>
+              <button type="button" className="icon-btn" title="Remove this theme" aria-label={`Remove theme ${p.name}`} onClick={() => removeTheme(p.name)}>
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!preset &&
+        !savedMatch &&
+        (name === null ? (
+          <button type="button" className="chip" onClick={() => setName('My theme')}>
+            ＋ Save this theme
+          </button>
+        ) : (
+          <form className="save-theme" onSubmit={save}>
+            <input
+              className="field-input"
+              aria-label="Theme name"
+              autoFocus
+              maxLength={30}
+              value={name}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Escape' && setName(null)}
+            />
+            <button type="submit" className="btn">
+              Save
+            </button>
+          </form>
+        ))}
       {color('accent', 'Main colour', 'Buttons, links and sliders.')}
       {color('background', 'Background')}
       {color('text', 'Text colour')}
