@@ -3,7 +3,7 @@ import { build } from './support/projects';
 
 test.describe('drag and drop', () => {
   // Pointer-drag automation is unreliable in Firefox and WebKit; see QE-11.
-  test.fixme(({ browserName }) => browserName !== 'chromium', 'QE-11: drag tests only run in Chromium for now');
+  test.fixme(({ browserName }) => browserName === 'webkit', 'QE-11: these drops often don’t register in WebKit');
 
   test('drags an element from the palette to below the greeting', async ({ app, page }) => {
     await app.dragPaletteItem('Checkbox', app.element('Greeting'), 'after', async () => {
@@ -24,14 +24,16 @@ test.describe('drag and drop', () => {
     expect(await app.topLevelNames()).toEqual(['Greeting', 'Title', 'Name Box', 'Say Hello']);
   });
 
-  test('drops an element inside a container', async ({ appNoBoot: app, seed }) => {
+  test('drops an element inside a container', async ({ appNoBoot: app, seed, page }) => {
     const b = build('Boxes');
     b.element('text', 'Heading', { text: 'Heading' });
     b.element('container', 'Card', { border: true });
     await seed(b.project);
     await app.goto();
 
-    await app.dragPaletteItem('Button', app.element('Card'), 'inside');
+    // Released once the drop line shows, as a person would.
+    await app.dragPaletteItem('Button', app.element('Card'), 'inside', () => expect(page.locator('.drop-bar')).toHaveCount(1));
+    await expect(page.locator('.drop-bar')).toHaveCount(0);
     await expect(app.element('Card').locator('.el-wrap-button')).toHaveCount(1);
     expect(await app.topLevelNames()).toEqual(['Heading', 'Card']);
   });

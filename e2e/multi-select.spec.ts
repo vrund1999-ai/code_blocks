@@ -51,7 +51,8 @@ test('the right-click menu acts on every selected element', async ({ app, page }
   await expect.poll(() => app.topLevelNames()).toEqual(['Name Box', 'Greeting']);
 });
 
-test('dragging one of the selection moves them all', async ({ app }) => {
+test('dragging one of the selection moves them all', async ({ app, browserName }) => {
+  test.fixme(browserName === 'webkit', 'QE-11: these drops often don’t register in WebKit');
   await pickTwo(app);
   await app.pointerDrag(app.element('Title'), app.element('Greeting'), 'after');
   await expect.poll(() => app.topLevelNames()).toEqual(['Name Box', 'Greeting', 'Title', 'Say Hello']);

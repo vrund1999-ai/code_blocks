@@ -230,7 +230,9 @@ export function DesignDnd({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Ctx.Provider value={{ dropTarget, draggingIds }}>
+    // dnd-kit can report a last move after the drop (a very quick release), which
+    // must not leave the drop line behind.
+    <Ctx.Provider value={{ dropTarget: active ? dropTarget : null, draggingIds }}>
       <DndContext
         sensors={sensors}
         // Layers is near the bottom of the sidebar, where the usual scrolling

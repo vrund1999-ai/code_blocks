@@ -176,10 +176,14 @@ export class AppPage {
     await this.page.mouse.down();
     // Pass dnd-kit's activation distance first.
     await this.page.mouse.move(sx + 20, sy + 20, { steps: 5 });
-    const t = await box(target);
-    const x = t.x + Math.min(40, t.width / 2);
-    const y = where === 'before' ? t.y + 3 : where === 'after' ? t.y + t.height - 3 : t.y + t.height / 2;
-    await this.page.mouse.move(x, y, { steps: 15 });
+    // Aimed twice: passing over the target can show the drop line above it,
+    // which pushes it down (by more in Firefox and WebKit).
+    for (const steps of where === 'inside' ? [15] : [15, 2]) {
+      const t = await box(target);
+      const x = t.x + Math.min(40, t.width / 2);
+      const y = where === 'before' ? t.y + 3 : where === 'after' ? t.y + t.height - 3 : t.y + t.height / 2;
+      await this.page.mouse.move(x, y, { steps });
+    }
     if (hold) await hold();
     await this.page.mouse.up();
   }

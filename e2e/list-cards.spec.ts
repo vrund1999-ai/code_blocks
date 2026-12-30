@@ -17,9 +17,9 @@ function peopleProject(opts: { withCard?: boolean; people?: unknown[] } = {}) {
 }
 
 test.describe('designing a card', () => {
-  test.fixme(({ browserName }) => browserName !== 'chromium', 'QE-11: drag tests only run in Chromium for now');
+  test.fixme(({ browserName }) => browserName === 'webkit', 'QE-11: these drops often don’t register in WebKit');
 
-  test('dropping a Text into a List turns it into a card linked to item fields', async ({ appNoBoot: app, seed }) => {
+  test('dropping a Text into a List turns it into a card linked to item fields', async ({ appNoBoot: app, seed, page }) => {
     const { b } = peopleProject({ withCard: false });
     await seed(b.project);
     await app.goto();
@@ -28,7 +28,8 @@ test.describe('designing a card', () => {
     await expect(list.locator('.list-row span')).toHaveText(['name: Ada, city: Paris', 'name: Bo, city: Rome']);
     await expect(list.locator('.list-hint')).toHaveText('Drop elements here to show each item as a card');
 
-    await app.dragPaletteItem('Text', list, 'inside');
+    // Released once the drop line shows, as a person would.
+    await app.dragPaletteItem('Text', list, 'inside', () => expect(page.locator('.drop-bar')).toHaveCount(1));
     await expect(list.locator('.list-card.template .el-text')).toHaveText('Some text');
     await expect(list.locator('.list-hint')).toHaveText('↻ This card repeats for each item in the list');
 

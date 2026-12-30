@@ -49,7 +49,7 @@ test('a Box can arrange its items in a grid of columns', async ({ appNoBoot: app
 });
 
 test('dropping into a grid places the element where the pointer is', async ({ appNoBoot: app, seed, page, browserName }) => {
-  test.fixme(browserName !== 'chromium', 'QE-11: drag tests only run in Chromium for now');
+  test.fixme(browserName === 'webkit', 'QE-11: these drops often don’t register in WebKit');
   await seed(fourButtons({ direction: 'grid', columns: 2 }).project);
   await app.goto();
   const tiles = app.element('Tiles');

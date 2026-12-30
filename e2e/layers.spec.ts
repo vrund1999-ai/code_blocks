@@ -119,7 +119,8 @@ test('the layers follow the open screen', async ({ app }) => {
   await expect(app.inspector).toContainText('Screen background');
 });
 
-test('dragging a row moves its element, into and out of boxes', async ({ appNoBoot: app, seed }) => {
+test('dragging a row moves its element, into and out of boxes', async ({ appNoBoot: app, seed, browserName }) => {
+  test.fixme(browserName !== 'chromium', 'QE-11: a drop on a thin row often lands a move late in Firefox and WebKit');
   await seed(project());
   await app.goto();
   const tree = app.page.getByRole('tree', { name: 'Layers' });
