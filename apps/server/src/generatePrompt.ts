@@ -37,6 +37,9 @@ const pin = (p: Pin) => (p.kind === 'exec' ? `${p.id} (arrow)` : `${p.id}: ${p.v
 function describeBlock(d: NodeDef): string {
   const config = defaultConfig(d);
   // A call's settings and pins come from its definition, so they can't be listed from the block.
+  if (d.type === 'custom.value') {
+    return `- custom.value “My value”: ${d.description} For a custom.define with use: value.\n  settings: block: the id of that custom.define block\n  inputs: p_<input name> for each of its inputs\n  outputs: result: the type it gives back`;
+  }
   if (d.type === 'custom.call') {
     return `- custom.call “My block”: ${d.description}\n  settings: block: the id of a custom.define block\n  inputs: in (arrow), p_<input name> for each of its inputs\n  outputs: next (arrow), result: the type it gives back, if it gives anything`;
   }
@@ -68,7 +71,7 @@ const REFERENCE = `How it fits together:
 - A table's visitors setting says what visitors of the published app may do: "read" (see rows), "read-add" (see and add) or "add" (only add). Use "add" whenever rows hold anything private, such as contact details.
 - Server blocks run only once the person deploys the project (☁ Server). Never write a key or password into a setting. A server workflow reads one with a Secret block, which the person fills in under ☁ Server → Secrets.
 - A web request block also has a "body" input when its method isn't GET.
-- A custom block is one custom.define with its steps wired below it, run by custom.call blocks. Use one only when the same steps are needed in several places.
+- A custom block is one custom.define with its steps wired below it, run by custom.call blocks (or, when its use is "value", read from custom.value blocks, which have no arrows). Use one only when the same steps are needed in several places.
 
 Elements:
 ${Object.entries(ELEMENT_GUIDE)

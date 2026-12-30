@@ -2,7 +2,7 @@
 // Ids are the project's own, so the edits that come back point at real things.
 
 import { isPrivateSetting, type AppSpec, type SpecElement, type SpecSetting } from '@code-blocks/engine/appSpec';
-import { blockParams } from '@code-blocks/engine/nodes/custom';
+import { blockParams, isCall } from '@code-blocks/engine/nodes/custom';
 import { getNodeDef } from '@code-blocks/engine/registry';
 import { ELEMENT_DEFS } from './elements';
 import type { GraphNode, Project, UIElement } from './types';
@@ -54,7 +54,7 @@ export function describeProject(project: Project): AppSpec {
         const field = def.configFields.find((f) => f.key === key);
         if (value === undefined || value === '' || isPrivateSetting(n.type, key)) continue;
         // A call's name, inputs and result are copies of its definition's.
-        if (n.type === 'custom.call' && ['name', 'inputs', 'result'].includes(key)) continue;
+        if (isCall(n.type) && ['name', 'inputs', 'result'].includes(key)) continue;
         if (field?.type === 'table') settings.push({ key, value: project.tables.find((t) => t.id === value)?.name ?? '' });
         else if (field?.type === 'params') {
           settings.push({ key, value: blockParams(n.config).map((p) => `${p.name}:${p.type}`).join(', ') });

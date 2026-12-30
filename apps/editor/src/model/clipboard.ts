@@ -1,7 +1,7 @@
 // Copy and paste: copies of elements and blocks that get fresh ids when
 // pasted, so the same copy can be pasted many times, even into another project.
 
-import { blockName } from '@code-blocks/engine/nodes/custom';
+import { blockName, isCall } from '@code-blocks/engine/nodes/custom';
 import { getNodeDef } from '@code-blocks/engine/registry';
 import { isInside, noteRect, type Rect } from '../logic/notes';
 import { defaultProps } from './elements';
@@ -112,7 +112,7 @@ export function cloneNodes(
       config.name = copyName(blockNames, blockName(config));
       blockNames.push(config.name as string);
     }
-    if (n.type === 'custom.call') {
+    if (isCall(n.type)) {
       const block = String(config.block);
       if (ids.has(block)) config.block = ids.get(block);
       else if (!project.graph.nodes.some((x) => x.id === block && x.type === 'custom.define')) delete config.block;

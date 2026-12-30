@@ -1,6 +1,6 @@
 import { useReactFlow } from '@xyflow/react';
 import { useState } from 'react';
-import { blockName, callConfig } from '@code-blocks/engine/nodes/custom';
+import { blockName, callConfig, callType } from '@code-blocks/engine/nodes/custom';
 import { CATEGORIES, nodesInCategory } from '@code-blocks/engine/registry';
 import { useProjectStore } from '../model/projectStore';
 import { NODE_DRAG_MIME } from './LogicCanvas';
@@ -66,7 +66,7 @@ export function NodePalette() {
                   e.dataTransfer.setData(NODE_DRAG_MIME, `custom.call:${n.id}`);
                   e.dataTransfer.effectAllowed = 'copy';
                 }}
-                onClick={() => addAtCenter('custom.call', callConfig(n.id, n.config))}
+                onClick={() => addAtCenter(callType(n.config), callConfig(n.id, n.config))}
                 title={`Use your block “${blockName(n.config)}”.\nDrag onto the canvas, or click to add.`}
               >
                 {blockName(n.config)}

@@ -116,6 +116,8 @@ interface Actions {
     from: { nodeId: string; pinId: string; side: 'in' | 'out' },
     pin: string,
     kind: GraphEdge['kind'],
+    /** Settings beyond the usual ones, such as which of the user's blocks to run. */
+    config?: Record<string, unknown>,
   ): string;
   deleteEdges(ids: string[]): void;
 
@@ -572,11 +574,11 @@ export const useProjectStore = create<ProjectStore>()(
           if (n) Object.assign(n, patch);
         }, `note:${id}:${Object.keys(patch).join(',')}`),
       addEdge: (edge) => mutate((p) => pushEdge(p, edge)),
-      addWiredNode: (type, position, from, pin, kind) => {
+      addWiredNode: (type, position, from, pin, kind, config) => {
         const def = getNodeDef(type);
         const id = newId();
         mutate((p) => {
-          p.graph.nodes.push({ id, type, position, config: def ? defaultConfig(def) : {} });
+          p.graph.nodes.push({ id, type, position, config: { ...(def ? defaultConfig(def) : {}), ...config } });
           pushEdge(
             p,
             from.side === 'out'

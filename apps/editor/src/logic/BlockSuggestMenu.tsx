@@ -19,7 +19,10 @@ export function BlockSuggestMenu({
   request,
   onPick,
   onClose,
+  own,
 }: {
+  /** The user's own blocks. */
+  own: Parameters<typeof suggestBlocks>[3];
   request: SuggestRequest;
   onPick: (s: BlockSuggestion) => void;
   onClose: () => void;
@@ -27,7 +30,7 @@ export function BlockSuggestMenu({
   const [query, setQuery] = useState('');
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState(request.at);
-  const all = useMemo(() => suggestBlocks(request.pin, request.side), [request]);
+  const all = useMemo(() => suggestBlocks(request.pin, request.side, undefined, own), [request, own]);
   const q = query.trim().toLowerCase();
   const shown = all.filter(
     (s) => !q || s.def.label.toLowerCase().includes(q) || s.def.description.toLowerCase().includes(q),
@@ -99,7 +102,7 @@ export function BlockSuggestMenu({
               </div>
               {items.map((s) => (
                 <button
-                  key={s.def.type}
+                  key={String(s.config?.block ?? s.def.type)}
                   className="node-item suggest-item"
                   style={{ ['--cat' as string]: cat.color }}
                   title={s.def.description}

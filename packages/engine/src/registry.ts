@@ -81,12 +81,17 @@ export function canConnect(from: Pin, to: Pin): boolean {
   return true; // text/number/boolean convert between each other
 }
 
+/** For the user's own blocks, whose pins don't depend on any names. */
+const NO_NAMES: NameLookup = { element: () => undefined, variable: () => undefined, screen: () => undefined, inList: () => false };
+
 /** A block that can be wired to a pin, and which of its pins the wire goes to. */
 export interface BlockSuggestion {
   def: NodeDef;
   pin: Pin;
   /** How many of the block's pins would fit; more than one means a choice was made. */
   fits: number;
+  /** Settings the new block starts with, such as which block of the user's own it runs. */
+  config?: Record<string, unknown>;
 }
 
 /**
@@ -96,23 +101,29 @@ export interface BlockSuggestion {
  * For each block, the pin whose type matches best is picked: the same type,
  * then "any", then a type that converts. Blocks keep their palette order.
  */
-export function suggestBlocks(pin: Pin, side: 'in' | 'out', names?: NameLookup): BlockSuggestion[] {
+export function suggestBlocks(
+  pin: Pin,
+  side: 'in' | 'out',
+  names?: NameLookup,
+  /** The user's own blocks, offered beside the built-in ones. */
+  own: { def: NodeDef; config: Record<string, unknown> }[] = [],
+): BlockSuggestion[] {
   const rank = (other: Pin) => {
     const a = pin.valueType ?? 'any';
     const b = other.valueType ?? 'any';
     return a === b ? 0 : a === 'any' || b === 'any' ? 1 : 2;
   };
   const out: BlockSuggestion[] = [];
-  for (const def of ALL) {
-    if (def.hidden) continue;
-    const config = defaultConfig(def);
+  const offered = [...ALL.filter((def) => !def.hidden).map((def) => ({ def, config: undefined })), ...own];
+  for (const { def, config: start } of offered) {
+    const config = { ...defaultConfig(def), ...start };
     const pins =
       side === 'out'
         ? inputPins(def, config).filter((p) => canConnect(pin, p))
-        : outputPins(def, config, names).filter((p) => canConnect(p, pin));
+        : outputPins(def, config, names ?? (start ? NO_NAMES : undefined)).filter((p) => canConnect(p, pin));
     if (!pins.length) continue;
     const best = pins.reduce((a, b) => (rank(b) < rank(a) ? b : a));
-    out.push({ def, pin: best, fits: pins.length });
+    out.push({ def, pin: best, fits: pins.length, ...(start ? { config: start } : {}) });
   }
   return out;
 }

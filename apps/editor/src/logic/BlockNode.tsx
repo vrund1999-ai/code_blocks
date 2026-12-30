@@ -1,3 +1,5 @@
+import type { LogicGraph } from '@code-blocks/engine/graph';
+import { outsideReads } from '@code-blocks/engine/outsideReads';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { memo, useMemo } from 'react';
 import { CATEGORIES, getNodeDef, inputPins, outputPins } from '@code-blocks/engine/registry';
@@ -8,6 +10,14 @@ import { useDebugStore } from '../runtime/debugStore';
 import { useRuntimeStore } from '../runtime/runtimeStore';
 import { ConfigFieldInput, InlineValueInput } from '../app/fields';
 import { BlockProblem } from './BlockProblem';
+
+/** Worked out once for each version of the graph, however many blocks ask. */
+const outsideCache = new WeakMap<object, Map<string, string>>();
+function readsOutside(graph: LogicGraph) {
+  let found = outsideCache.get(graph);
+  if (!found) outsideCache.set(graph, (found = outsideReads(graph)));
+  return found;
+}
 
 export const TYPE_COLORS: Record<string, string> = {
   text: '#e64980',
@@ -53,12 +63,13 @@ function BlockNodeInner({ id, selected }: NodeProps) {
     [edges, id],
   );
 
+  const outside = useProjectStore((s) => readsOutside(s.project.graph).get(id) ?? null);
   if (!node) return null;
   const def = getNodeDef(node.type);
   if (!def) return <div className="block unknown">Unknown block: {node.type}</div>;
   const cat = CATEGORIES.find((c) => c.id === def.category)!;
   const config = { ...Object.fromEntries(def.configFields.map((f) => [f.key, f.default])), ...node.config };
-  const problem = def.validate?.(config);
+  const problem = def.validate?.(config) ?? outside;
 
   const inputs = inputPins(def, config);
   const execIns = inputs.filter((p) => p.kind === 'exec');
