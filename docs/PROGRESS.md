@@ -455,7 +455,7 @@ Themes included:
 | EL-9 | Themes | ✅ | 2026-11-16 | [#55](https://github.com/vrund1999-ai/code_blocks/pull/55) |
 | EL-10 | Fill / % sizes and style blocks | ⬜ | | |
 | EL-11 | Fewer grid columns on narrow screens | ✅ | 2026-12-24 | [#70](https://github.com/vrund1999-ai/code_blocks/pull/70) |
-| EL-12 | Reuse a theme in other projects | ✅ | 2026-12-30 |  |
+| EL-12 | Reuse a theme in other projects | ✅ | 2026-12-30 | [#98](https://github.com/vrund1999-ai/code_blocks/pull/98) |
 
 ### 5. Logic blocks
 | ID | Item | Status | Completed | PR |
