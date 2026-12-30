@@ -51,7 +51,7 @@ describe('accounts', () => {
     const app = createApp();
     const res = await app.request('/api/auth/signup', json({ email: ' Ada@Example.com ', password: 'correct horse' }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ user: { id: expect.any(String), email: 'ada@example.com' } });
+    expect(await res.json()).toEqual({ user: { id: expect.any(String), email: 'ada@example.com', confirmed: false } });
     const setCookie = res.headers.get('set-cookie')!;
     expect(setCookie).toMatch(/^cb_session=[\w-]{43};/);
     expect(setCookie).toMatch(/HttpOnly/);
@@ -61,7 +61,7 @@ describe('accounts', () => {
     const cookie = setCookie.split(';')[0];
 
     const me = await app.request('/api/auth/me', { headers: { cookie } });
-    expect(await me.json()).toEqual({ user: { id: expect.any(String), email: 'ada@example.com' } });
+    expect(await me.json()).toEqual({ user: { id: expect.any(String), email: 'ada@example.com', confirmed: false } });
 
     const out = await app.request('/api/auth/signout', json({}, { cookie }));
     expect(out.headers.get('set-cookie')).toMatch(/cb_session=;/);

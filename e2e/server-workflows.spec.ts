@@ -1,6 +1,6 @@
 import { allowFailedRequestErrors } from './support/api';
 import { expect, test } from './support/fixtures';
-import { lastEmail } from './support/mail';
+import { lastEmail, linkIn } from './support/mail';
 import { build } from './support/projects';
 
 // These use the server, which needs an account.
@@ -257,17 +257,30 @@ test('a deployed workflow can email the account that owns the project, and nobod
   await app.openServer();
   await app.deploy();
   const address = app.serverMenu.getByLabel('Web addresses').locator('code');
-  const res = await app.page.request.get((await address.textContent())!);
-  expect(res.status()).toBe(200);
+  const url = (await address.textContent())!;
+  // Nothing is sent until the address is confirmed, with the link sent at sign-up.
+  await app.page.request.get(url);
+  await app.serverMenu.getByRole('button', { name: 'Refresh runs' }).click();
+  await expect(app.serverMenu.getByLabel('Recent runs')).toContainText('Confirm your email address first');
+  await app.page.keyboard.press('Escape');
 
-  const mail = await lastEmail(account!.email);
+  // The test signed up without a page, so only the end of the link is the editor's.
+  const link = new URL(linkIn(await lastEmail(account!.email)));
+  await app.page.goto(`/${link.hash}`);
+  const accountMenu = app.page.getByRole('dialog', { name: 'Account' });
+  await accountMenu.getByRole('button', { name: 'Yes, this is my address' }).click();
+  await expect(app.globalToasts.last()).toHaveText(`${account!.email} is confirmed.`);
+  await app.page.getByRole('button', { name: /👤/ }).first().click();
+  await expect(accountMenu).toContainText('Signed in as');
+  await expect(accountMenu).not.toContainText('isn’t confirmed');
+
+  expect((await app.page.request.get(url)).status()).toBe(200);
+  const mail = await lastEmail(account!.email, 2);
   expect(mail.subject).toBe('Someone got in touch');
   expect(mail.text).toContain('Say hello back.');
   expect(mail.text).toContain('Sent by your app “Contact”');
 
   // The run says this test server only writes email to its log.
-  await app.serverMenu.getByRole('button', { name: 'Refresh runs' }).click();
-  await expect(app.serverMenu.getByLabel('Recent runs')).toContainText('GET /contact');
 });
 
 test('“Email me” is a server block, so pressing Run says where it works', async ({ appNoBoot: app, seed }) => {

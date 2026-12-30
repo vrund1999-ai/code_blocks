@@ -405,7 +405,7 @@ Themes included:
 | BE-12 | Clean up rows of deleted tables and projects | ✅ | 2026-12-27 | [#75](https://github.com/vrund1999-ai/code_blocks/pull/75) |
 | BE-14 | Share rate limits between server instances | ✅ | 2026-12-30 | [#103](https://github.com/vrund1999-ai/code_blocks/pull/103) |
 | BE-15 | Run scheduled workflows once across server copies | ✅ | 2026-12-30 | [#106](https://github.com/vrund1999-ai/code_blocks/pull/106) |
-| BE-16 | Confirm an account’s email address | ⬜ | | |
+| BE-16 | Confirm an account’s email address | ✅ | 2026-12-30 |  |
 | BE-13 | Try server workflows without deploying | ✅ | 2026-11-13 | [#26](https://github.com/vrund1999-ai/code_blocks/pull/26) |
 
 ### 2. Platform
@@ -519,4 +519,4 @@ Themes included:
 
 ---
 
-**Totals:** 93 / 97 done · 1 in progress
+**Totals:** 94 / 97 done · 1 in progress

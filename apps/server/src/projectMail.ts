@@ -7,7 +7,7 @@ import { MemoryCounts, RateLimiter, SqliteCounts, waitText, type Limit } from '.
 import type { Mailer } from './mailer';
 
 export const EMAILS_PER_PROJECT: Limit = { count: 20, seconds: 24 * 60 * 60 };
-/** Also per account: sign-up doesn't confirm addresses, so one mustn't be floodable from many projects. */
+/** Also per account, however many projects it has. */
 export const EMAILS_PER_ACCOUNT: Limit = { count: 50, seconds: 24 * 60 * 60 };
 
 const MAX_SUBJECT = 200;
@@ -18,7 +18,7 @@ export class MailRefused extends Error {}
 
 export interface ProjectMailOptions {
   mailer: Mailer;
-  users: { ownerOf(projectId: string): { id: string; email: string } | undefined };
+  users: { ownerOf(projectId: string): { id: string; email: string; confirmed: boolean } | undefined };
   /** Where the counts are kept, to share them between servers; in memory without it. */
   db?: DatabaseSync;
   /** Where the editor is, for the line under each email (PUBLIC_URL). */
@@ -47,6 +47,9 @@ export class ProjectMail {
   async send(projectId: string, { subject, text, projectName }: ProjectEmail): Promise<{ delivered: boolean }> {
     const owner = this.opts.users.ownerOf(projectId);
     if (!owner) throw new MailRefused('This project doesn’t belong to an account, so there’s nobody to email. Sign in and deploy it again.');
+    if (!owner.confirmed) {
+      throw new MailRefused('Confirm your email address first: open the 👤 menu and use the link we send you.');
+    }
     const full = this.accounts.wait(owner.id);
     if (full) throw this.tooMany('Your apps have', EMAILS_PER_ACCOUNT, full);
     const wait = this.projects.take(projectId);

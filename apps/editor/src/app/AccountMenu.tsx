@@ -4,13 +4,16 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  cancelConfirm,
   cancelReset,
   changeEmail,
   changePassword,
+  confirmEmail,
   deleteAccount,
   finishReset,
   openAccountMenu,
   requestReset,
+  sendConfirmation,
   signIn,
   signOut,
   useAuthStore,
@@ -201,9 +204,54 @@ function ResetForm() {
   );
 }
 
+/** Opened from a link confirming an email address. A press is needed, so a program that opens links can't confirm it. */
+function ConfirmForm() {
+  return (
+    <AccountForm
+      title="Confirm your email"
+      submit="Yes, this is my address"
+      action={confirmEmail}
+      footer={
+        <button type="button" className="link-btn" onClick={cancelConfirm}>
+          Cancel
+        </button>
+      }
+    >
+      <p className="hint">Only confirm it if you made a Code Blocks account with this address yourself.</p>
+    </AccountForm>
+  );
+}
+
+/** Shown until the address is confirmed. */
+function Unconfirmed() {
+  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <div className="account-unconfirmed">
+      <p className="hint">
+        Your email isn’t confirmed yet. Open the link we sent you, so that your apps can email you.
+      </p>
+      <button
+        className="link-btn"
+        onClick={() =>
+          sendConfirmation()
+            .then(setMessage)
+            .catch((err: Error) => setMessage(err.message))
+        }
+      >
+        Send the link again
+      </button>
+      {message && (
+        <p className="account-sent" role="status">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 type Setting = 'password' | 'email' | 'delete';
 
-function AccountSettings({ email }: { email: string }) {
+function AccountSettings({ email, confirmed }: { email: string; confirmed: boolean }) {
   const [setting, setSetting] = useState<Setting | null>(null);
   const [current, setCurrent] = useState('');
   const [value, setValue] = useState('');
@@ -282,6 +330,7 @@ function AccountSettings({ email }: { email: string }) {
       <p>
         Signed in as <b>{email}</b>
       </p>
+      {!confirmed && <Unconfirmed />}
       <div className="account-actions">
         <button className="btn" onClick={() => open('password')}>
           Change password
@@ -301,7 +350,7 @@ function AccountSettings({ email }: { email: string }) {
 }
 
 export function AccountMenu() {
-  const { status, user, menuOpen, resetToken } = useAuthStore();
+  const { status, user, menuOpen, resetToken, confirmToken } = useAuthStore();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -339,8 +388,10 @@ export function AccountMenu() {
             <p className="hint">Can’t reach the Code Blocks server, so you can’t sign in. Start it with “npm run dev:server”.</p>
           ) : resetToken ? (
             <ResetForm />
+          ) : confirmToken ? (
+            <ConfirmForm />
           ) : user ? (
-            <AccountSettings key={user.id} email={user.email} />
+            <AccountSettings key={user.id} email={user.email} confirmed={user.confirmed} />
           ) : (
             <SignInForm />
           )}

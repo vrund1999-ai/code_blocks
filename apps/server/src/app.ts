@@ -148,6 +148,7 @@ export function createApp(opts: AppOptions = {}) {
         signIn: limiter('signIn', limits.signIn),
         signUp: limiter('signUp', limits.signUp),
         reset: limiter('reset', limits.reset),
+        confirm: limiter('confirm', limits.confirm),
         addressOf,
       },
       trustProxy: opts.trustProxy,

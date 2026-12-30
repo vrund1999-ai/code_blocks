@@ -74,7 +74,7 @@ function openNew(name: string) {
 }
 
 const status = () => useSaveStore.getState().status;
-const signIn = () => useAuthStore.setState({ status: 'signed-in', user: { id: 'u1', email: 'ada@example.com' } });
+const signIn = () => useAuthStore.setState({ status: 'signed-in', user: { id: 'u1', email: 'ada@example.com', confirmed: true } });
 
 describe('saving the open project', () => {
   it('saves in this browser for guests', () => {
