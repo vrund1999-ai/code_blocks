@@ -414,7 +414,7 @@ Themes included:
 | PL-3 | Publish to a URL | ✅ | 2026-11-14 | [#32](https://github.com/vrund1999-ai/code_blocks/pull/32) |
 | PL-4 | Sharing / collaboration | ⬜ | | |
 | PL-5 | Version history | ✅ | 2026-12-27 | [#74](https://github.com/vrund1999-ai/code_blocks/pull/74) |
-| PL-6 | Project gallery | ✅ | 2026-12-30 |  |
+| PL-6 | Project gallery | ✅ | 2026-12-30 | [#99](https://github.com/vrund1999-ai/code_blocks/pull/99) |
 | PL-7 | Password reset and account settings | ✅ | 2026-11-14 | [#37](https://github.com/vrund1999-ai/code_blocks/pull/37) |
 | PL-8 | Visitor access for published apps | ✅ | 2026-11-14 | [#36](https://github.com/vrund1999-ai/code_blocks/pull/36) |
 | PL-9 | Server requests from published apps | ✅ | 2026-12-27 | [#76](https://github.com/vrund1999-ai/code_blocks/pull/76) |
