@@ -1,8 +1,12 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, TOO_MANY_CALLS, TOO_MANY_REQUESTS } from './app';
 import { TOO_MANY_SIGN_INS, TOO_MANY_SIGN_UPS } from './authRoutes';
 import { TOO_MANY_ROWS } from './publishRoutes';
-import { DEFAULT_LIMITS, RateLimiter, waitText, type Limits } from './limits';
+import { openDatabase } from './db';
+import { DEFAULT_LIMITS, RateLimiter, SqliteCounts, waitText, type Limits } from './limits';
 import { signedIn } from './testAuth';
 
 const json = (body: unknown, headers: Record<string, string> = {}) => ({
@@ -158,5 +162,29 @@ describe('limits on a hosted server', () => {
   it('are off unless asked for', async () => {
     const app = createApp();
     for (let i = 0; i < 20; i++) expect((await app.request('/api/hooks/p1/hello')).status).toBe(404);
+  });
+});
+
+describe('counts in the database', () => {
+  it('are shared by servers that open the same file, and outlast them', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'limits-')), 'db.sqlite');
+    let now = 0;
+    const server = (name: string) => {
+      const db = openDatabase(file);
+      return { db, limiter: new RateLimiter({ count: 2, seconds: 60 }, () => now, new SqliteCounts(db, name)) };
+    };
+    const one = server('signIn');
+    const two = server('signIn');
+    expect(one.limiter.take('1.2.3.4 ada@example.com')).toBe(0);
+    expect(two.limiter.take('1.2.3.4 ada@example.com')).toBe(0);
+    expect(one.limiter.take('1.2.3.4 ada@example.com')).toBe(60);
+    // Another limit has counts of its own, and no address or email is kept as it is.
+    expect(server('run').limiter.take('1.2.3.4 ada@example.com')).toBe(0);
+    expect(JSON.stringify(one.db.prepare('SELECT * FROM rate_limits').all())).not.toContain('ada');
+    one.db.close();
+    now = 15_000;
+    expect(server('signIn').limiter.wait('1.2.3.4 ada@example.com')).toBe(45);
+    now = 60_000;
+    expect(two.limiter.take('1.2.3.4 ada@example.com')).toBe(0);
   });
 });

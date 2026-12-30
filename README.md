@@ -33,7 +33,7 @@ Use Node 24 (see `.nvmrc`). The repo is an npm workspace: run every command from
 | `MAIL_LOG_FILE` | Without SMTP: also write each email to this file, one JSON per line (the end-to-end tests read it) |
 | `ANTHROPIC_API_KEY` | Turns on *Describe your app* and *Change this app*, which send what people type (and, to change one, their app) to Claude (Anthropic) and cost money each time. `GENERATE=on` turns it on with another sign-in such as `ant auth login`; `GENERATE=off` turns it off |
 | `GENERATE_DAILY_LIMIT`, `GENERATE_TOTAL_DAILY_LIMIT` | How many requests to Claude one account, and everyone together, may make a day: 10 and 100 by default |
-| `RATE_LIMITS=off` | Turns off the limits on sign-ins, sign-ups and requests (`apps/server/src/limits.ts`) |
+| `RATE_LIMITS=off` | Turns off the limits on sign-ins, sign-ups and requests (`apps/server/src/limits.ts`). They're counted in the database, so servers sharing `DB_FILE` count together |
 | `ALLOW_PRIVATE_ADDRESSES=1` | Lets projects send requests to the server's own network (localhost, 192.168.…, the cloud metadata address). Only for a server on your own computer; `npm run dev:server` turns it on |
 
 ## Testing

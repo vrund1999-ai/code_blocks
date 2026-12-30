@@ -1,6 +1,7 @@
 // The server's HTTP routes. Kept apart from main.ts so tests can call them
 // with app.request() without opening a port.
 
+import type { DatabaseSync } from 'node:sqlite';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
@@ -10,7 +11,7 @@ import { fetchRoutes } from './fetchRoutes';
 import type { GenerateApp, GenerateChanges } from './generate';
 import { generateRoutes } from './generateRoutes';
 import { GenerateUsage } from './generateUsage';
-import { clientAddress, rateLimit, RateLimiter, type Limits } from './limits';
+import { clientAddress, MemoryCounts, rateLimit, RateLimiter, SqliteCounts, type Limit, type Limits } from './limits';
 import type { Mailer } from './mailer';
 import { projectRoutes } from './projectRoutes';
 import { SqliteProjects } from './projects';
@@ -55,6 +56,8 @@ export interface AppOptions {
   generateUsage?: GenerateUsage;
   /** How often things may happen (limits.ts). Left out, nothing is limited. */
   limits?: Limits;
+  /** Where the limits are counted, to share them between servers; in memory without it. */
+  limitsDb?: DatabaseSync;
   /** Read where requests come from from X-Forwarded-For, for a server behind a proxy. */
   trustProxy?: boolean;
   /** Sends password reset links. Left out, nothing is sent. */
@@ -94,10 +97,12 @@ export function createApp(opts: AppOptions = {}) {
   app.use('/generate/*', csrf(), requireUser);
   const limits = opts.limits;
   const addressOf = (c: Parameters<typeof clientAddress>[0]) => clientAddress(c, !!opts.trustProxy);
+  const limiter = (name: keyof Limits, limit: Limit) =>
+    new RateLimiter(limit, Date.now, opts.limitsDb ? new SqliteCounts(opts.limitsDb, name) : new MemoryCounts());
   if (limits) {
-    const fetches = new RateLimiter(limits.fetch);
-    const runs = new RateLimiter(limits.run);
-    const calls = new RateLimiter(limits.workflow);
+    const fetches = limiter('fetch', limits.fetch);
+    const runs = limiter('run', limits.run);
+    const calls = limiter('workflow', limits.workflow);
     const userId = (c: { get(key: 'user'): { id: string } | null }) => c.get('user')?.id ?? '';
     // After the sign-in checks above, so only signed-in requests count.
     app.post('/fetch', rateLimit(fetches, userId, TOO_MANY_REQUESTS));
@@ -136,9 +141,9 @@ export function createApp(opts: AppOptions = {}) {
     '/auth',
     authRoutes(users, {
       limits: limits && {
-        signIn: new RateLimiter(limits.signIn),
-        signUp: new RateLimiter(limits.signUp),
-        reset: new RateLimiter(limits.reset),
+        signIn: limiter('signIn', limits.signIn),
+        signUp: limiter('signUp', limits.signUp),
+        reset: limiter('reset', limits.reset),
         addressOf,
       },
       trustProxy: opts.trustProxy,
@@ -158,8 +163,8 @@ export function createApp(opts: AppOptions = {}) {
     publishedRoutes(
       publications,
       rows,
-      limits && new RateLimiter(limits.visitorRows),
-      limits && { project: new RateLimiter(limits.visitorFetch), visitor: new RateLimiter(limits.visitorFetchEach), addressOf },
+      limits && limiter('visitorRows', limits.visitorRows),
+      limits && { project: limiter('visitorFetch', limits.visitorFetch), visitor: limiter('visitorFetchEach', limits.visitorFetchEach), addressOf },
     ),
   );
   app.route('/fetch', fetchRoutes());
