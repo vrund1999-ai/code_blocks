@@ -139,6 +139,13 @@ export interface NodeContext {
   callBlock(definitionId: string, args: Record<string, unknown>): Promise<unknown>;
   /** Ends the custom block that is running, with this result. */
   giveBack(value: unknown): void;
+  /**
+   * Local variables, by name (capitals and outer spaces don't count). They
+   * belong to one run, and each use of a custom block has its own.
+   */
+  setLocal(name: string, value: unknown): void;
+  /** Undefined when nothing has set it. */
+  getLocal(name: string): { value: unknown } | undefined;
   /** Event payload that started this run. */
   payload: Record<string, unknown>;
 }

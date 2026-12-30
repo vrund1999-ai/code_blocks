@@ -61,6 +61,23 @@ export const actionNodes: NodeDef[] = [
     },
   },
   {
+    type: 'action.setLocal',
+    category: 'actions',
+    label: 'Set local variable',
+    description: 'Keeps a value for this run only. Read it with “Local variable”. Each use of a block of your own has its own.',
+    inputs: [
+      ...flow,
+      { id: 'value', label: 'Value', kind: 'data', valueType: 'any', inline: { type: 'text', default: '' } },
+    ],
+    outputs: [execOut],
+    configFields: [{ key: 'name', label: 'Name', type: 'text', default: 'total' }],
+    sentence: (c) => `Set local “${String(c.name ?? '').trim()}”`,
+    validate: (c) => (String(c.name ?? '').trim() ? null : 'Give this local variable a name.'),
+    async execute(ctx) {
+      ctx.setLocal(String(ctx.config.name), await ctx.input('value'));
+    },
+  },
+  {
     type: 'action.setVariable',
     category: 'actions',
     label: 'Set variable',

@@ -15,6 +15,11 @@ export function DebugBar() {
   const vars = useRuntimeStore((s) => s.vars);
   if (!held.length) return null;
   const def = node && getNodeDef(node.type);
+  // The app's variables, then this run's own.
+  const values = [
+    ...variables.map((v) => ({ key: v.id, name: v.name, value: vars[v.id] })),
+    ...held[0].locals.map((l) => ({ key: `local:${l.name}`, name: `${l.name} (this run)`, value: l.value })),
+  ];
   const name = node ? (def?.title?.(node.config) ?? def?.label ?? node.type) : 'a block';
 
   return (
@@ -32,12 +37,12 @@ export function DebugBar() {
       <button className="btn run" onClick={resume}>
         ▶ Continue
       </button>
-      {variables.length > 0 && (
+      {values.length > 0 && (
         <dl aria-label="Variables now">
-          {variables.map((v) => {
-            const value = previewValue(vars[v.id]);
+          {values.map((v) => {
+            const value = previewValue(v.value);
             return (
-              <div key={v.id}>
+              <div key={v.key}>
                 <dt>{v.name}</dt>
                 <dd title={value.full}>{value.short}</dd>
               </div>
