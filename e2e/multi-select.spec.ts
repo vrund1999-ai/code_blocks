@@ -117,6 +117,19 @@ test('dragging a box over empty canvas selects what it touches', async ({ app, p
   await expect(selected(app)).toHaveCount(4);
 });
 
+test('a click straight after a drag is not mistaken for part of it', async ({ app, page }) => {
+  const canvas = (await app.designCanvas.locator('.canvas-scroll').boundingBox())!;
+  const title = (await app.element('Title').boundingBox())!;
+  // Timers are held back, as in a busy browser that gets to the next click first.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+
+  await dragBox(app, { x: canvas.x + 8, y: title.y + 2 }, { x: title.x + 30, y: title.y + 6 });
+  await expect(selected(app)).toHaveCount(1);
+  await page.mouse.click(canvas.x + 8, title.y + 2);
+  await expect(selected(app)).toHaveCount(0);
+});
+
 test('a setting changed with several elements selected changes on all of them', async ({ app }) => {
   await pickTwo(app);
   const font = app.inspectorField('Font').locator('select');
