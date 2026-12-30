@@ -109,7 +109,8 @@ export function hookRoutes(workflows: Workflows) {
     const text = method === 'GET' || method === 'HEAD' ? '' : await c.req.text();
     const result = await workflows.callAddress(projectId, method, path, {
       body: bodyOf(c.req.header('content-type') ?? '', text),
-      query: c.req.query(),
+      // Typed as possibly missing; drop any that are.
+      query: Object.fromEntries(Object.entries(c.req.query()).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]]))),
       method,
     });
     if (!result) {
