@@ -2,7 +2,7 @@
 // Ids are the project's own, so the edits that come back point at real things.
 
 import { isPrivateSetting, type AppSpec, type SpecElement, type SpecSetting } from '@code-blocks/engine/appSpec';
-import { blockParams, isCall } from '@code-blocks/engine/nodes/custom';
+import { blockParams, blockResults, isCall } from '@code-blocks/engine/nodes/custom';
 import { getNodeDef } from '@code-blocks/engine/registry';
 import { ELEMENT_DEFS } from './elements';
 import type { GraphNode, Project, UIElement } from './types';
@@ -40,6 +40,8 @@ export function describeProject(project: Project): AppSpec {
     if (node.type.startsWith('custom.')) {
       const param = blockParams(node.config).find((p) => `p_${p.id}` === pin);
       if (param) return `p_${param.name}`;
+      const result = blockResults(node.config).find((p) => `r_${p.id}` === pin);
+      if (result) return `r_${result.name}`;
     }
     const fields = getNodeDef(node.type)?.configFields.find((f) => f.type === 'fields');
     const field = fields && ((node.config[fields.key] ?? []) as { id: string; name: string }[]).find((f) => `f_${f.id}` === pin);
@@ -54,10 +56,11 @@ export function describeProject(project: Project): AppSpec {
         const field = def.configFields.find((f) => f.key === key);
         if (value === undefined || value === '' || isPrivateSetting(n.type, key)) continue;
         // A call's name, inputs and result are copies of its definition's.
-        if (isCall(n.type) && ['name', 'inputs', 'result'].includes(key)) continue;
+        if (isCall(n.type) && ['name', 'inputs', 'result', 'resultName', 'results'].includes(key)) continue;
+        if (n.type === 'custom.return' && key === 'results') continue;
         if (field?.type === 'table') settings.push({ key, value: project.tables.find((t) => t.id === value)?.name ?? '' });
         else if (field?.type === 'params') {
-          settings.push({ key, value: blockParams(n.config).map((p) => `${p.name}:${p.type}`).join(', ') });
+          settings.push({ key, value: blockParams({ inputs: value }).map((p) => `${p.name}:${p.type}`).join(', ') });
         } else if (field?.type === 'variable') settings.push({ key, value: variableName(value) });
         else if (field?.type === 'screen') settings.push({ key, value: project.screens.find((s) => s.id === value)?.name ?? '' });
         else if (field?.type === 'fields') settings.push({ key, value: (value as { name: string }[]).map((f) => f.name).join(', ') });

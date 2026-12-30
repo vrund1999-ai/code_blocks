@@ -4,7 +4,7 @@
 
 import type { AppSpec, SpecColumn, SpecElement, SpecSetting, SpecTable } from '@code-blocks/engine/appSpec';
 import { coerceTo, isRecord } from '@code-blocks/engine/convert';
-import { blockParams, callConfig, callType, isCall, PARAM_TYPES, type BlockParam } from '@code-blocks/engine/nodes/custom';
+import { blockParams, blockResults, callConfig, callType, isCall, PARAM_TYPES, syncReturns, type BlockParam } from '@code-blocks/engine/nodes/custom';
 import { canConnect, defaultConfig, findPin, getNodeDef, inputPins, outputPins } from '@code-blocks/engine/registry';
 import { parseProject } from '@code-blocks/engine/project';
 import { COLUMN_TYPES, ROW_ID, type DataTable } from '@code-blocks/engine/tables';
@@ -86,6 +86,8 @@ export function pinId(node: GraphNode, pin: string): string {
   if (node.type.startsWith('custom.')) {
     const param = blockParams(node.config).find((p) => `p_${p.name}` === pin);
     if (param) return `p_${param.id}`;
+    const result = blockResults(node.config).find((p) => `r_${p.name}` === pin);
+    if (result) return `r_${result.id}`;
   }
   const fields = getNodeDef(node.type)?.configFields.find((f) => f.type === 'fields');
   const field = fields && ((node.config[fields.key] ?? []) as Fields).find((f) => `f_${f.name}` === pin);
@@ -119,7 +121,7 @@ export function applyBlockSettings(node: GraphNode, list: SpecSetting[], refs: R
     else if (f.type === 'table') real = refs.table(value);
     else if (f.type === 'params') {
       // "price:number, size:text". An input that stays keeps its id, and so its wires.
-      const old = blockParams(config);
+      const old = blockParams({ inputs: config[f.key] });
       const params: BlockParam[] = [];
       for (const part of value.split(',').map((p) => p.trim()).filter(Boolean)) {
         const [name, kind = 'text'] = part.split(':').map((x) => x.trim());
@@ -158,6 +160,9 @@ export function inDefiningOrder<T extends { type: string }>(blocks: T[]): T[] {
   const rank = (b: T) => (b.type === 'custom.define' ? 0 : isCall(b.type) ? 2 : 1);
   return [...blocks].sort((a, b) => rank(a) - rank(b));
 }
+
+/** A spec's wires with the arrows first. */
+export const arrowsFirst = <W extends { toPin: string }>(wires: W[]) => [...wires].sort((a, b) => Number(b.toPin === 'in') - Number(a.toPin === 'in'));
 
 /** Adds a spec's wire between two blocks. False when it doesn't fit. */
 export function addWire(
@@ -234,7 +239,11 @@ export function buildProject(spec: AppSpec): { project: Project; skipped: number
   }
   const edges: GraphEdge[] = [];
   const lookup = makeNameLookup(project);
-  for (const w of spec.wires) if (!addWire(edges, w, nodes, lookup)) skipped++;
+  for (const w of arrowsFirst(spec.wires)) {
+    if (w.toPin !== 'in') syncReturns({ nodes: [...nodes.values()], edges });
+    if (!addWire(edges, w, nodes, lookup)) skipped++;
+  }
+  syncReturns({ nodes: [...nodes.values()], edges });
 
   const blocks = [...nodes.values()];
   const { places } = layOut(blocks, edges, lookup);

@@ -1,6 +1,6 @@
 import type { GraphEdge, GraphNode, LogicGraph } from './graph';
 import { inputPins, NODE_DEFS } from './registry';
-import { GraphError, HostError, type HostApi, type NodeContext, type NodeDef } from './types';
+import { GraphError, HostError, type BlockGave, type HostApi, type NodeContext, type NodeDef } from './types';
 
 export interface InterpreterOptions {
   /** Max exec steps for a single run before we assume an endless loop. */
@@ -45,7 +45,7 @@ interface RunState {
   /** Set while inside a loop. */
   loop?: { stopped: boolean };
   /** Set while inside a custom block. */
-  frame?: { depth: number; returned: boolean; value?: unknown };
+  frame?: { depth: number; returned: boolean; value?: unknown; more?: Record<string, unknown> };
   payload: Record<string, unknown>;
   locals: Map<string, { name: string; value: unknown }>;
   /** Data outputs published by exec nodes (events, loops, Load…). */
@@ -234,10 +234,11 @@ export class Interpreter {
       },
       hasBranch: (pinId) => (this.execOut.get(key(node.id, pinId))?.length ?? 0) > 0,
       callBlock: (definitionId, args) => this.callBlock(node, definitionId, args, run),
-      giveBack: (value) => {
+      giveBack: (value, more) => {
         if (!run.frame) throw new GraphError(node.id, '“Give back” only works in the steps below a “Define block”.');
         run.frame.returned = true;
         run.frame.value = value;
+        run.frame.more = more;
       },
       setLocal: (name, value) => void run.locals.set(localKey(name), { name: name.trim(), value }),
       getLocal: (name) => run.locals.get(localKey(name)),
@@ -245,7 +246,7 @@ export class Interpreter {
   }
 
   /** Runs the steps below a definition, with their own inputs and result. */
-  private async callBlock(caller: GraphNode, definitionId: string, args: Record<string, unknown>, run: RunState): Promise<unknown> {
+  private async callBlock(caller: GraphNode, definitionId: string, args: Record<string, unknown>, run: RunState): Promise<BlockGave> {
     const define = this.nodes.get(definitionId);
     if (define?.type !== 'custom.define') throw new GraphError(caller.id, 'This block isn’t defined any more.');
     const depth = (run.frame?.depth ?? 0) + 1;
@@ -256,11 +257,11 @@ export class Interpreter {
     const hold = this.opts.beforeNode?.(define.id, run.steps, new Map());
     if (hold) {
       await hold;
-      if (this.opts.stopped?.()) return;
+      if (this.opts.stopped?.()) return { value: undefined, more: {} };
     }
     this.opts.onNodeRun?.(define.id);
     await this.runChain(define, 'next', { steps: run.steps, payload: run.payload, frame, locals: new Map(), execOutputs: new Map([[define.id, args]]) });
-    return frame.value;
+    return { value: frame.value, more: frame.more ?? {} };
   }
 
   private async readInput(
