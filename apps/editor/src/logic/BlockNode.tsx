@@ -1,23 +1,33 @@
-import type { LogicGraph } from '@code-blocks/engine/graph';
+import type { GraphEdge, GraphNode, LogicGraph } from '@code-blocks/engine/graph';
 import { outsideReads } from '@code-blocks/engine/outsideReads';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { memo, useMemo } from 'react';
 import { CATEGORIES, getNodeDef, inputPins, outputPins } from '@code-blocks/engine/registry';
 import type { NameLookup, Pin } from '@code-blocks/engine/types';
 import { useProjectStore } from '../model/projectStore';
+import { useNamedParts } from '../model/useNamedParts';
 import { makeNameLookup } from '../model/tree';
 import { useDebugStore } from '../runtime/debugStore';
 import { useRuntimeStore } from '../runtime/runtimeStore';
 import { ConfigFieldInput, InlineValueInput } from '../app/fields';
 import { BlockProblem } from './BlockProblem';
 
-/** Worked out once for each version of the graph, however many blocks ask. */
-const outsideCache = new WeakMap<object, Map<string, string>>();
-function readsOutside(graph: LogicGraph) {
-  let found = outsideCache.get(graph);
-  if (!found) outsideCache.set(graph, (found = outsideReads(graph)));
-  return found;
+/** Looks built once for each version of a list, however many blocks ask. */
+function cached<K extends object, V>(build: (of: K) => V) {
+  const made = new WeakMap<K, V>();
+  return (of: K) => {
+    let value = made.get(of);
+    if (value === undefined) made.set(of, (value = build(of)));
+    return value;
+  };
 }
+const readsOutside = cached((graph: LogicGraph) => outsideReads(graph));
+const nodesById = cached((nodes: GraphNode[]) => new Map(nodes.map((n) => [n.id, n])));
+const wiredPins = cached((edges: GraphEdge[]) => {
+  const pins = new Map<string, string>();
+  for (const e of edges) pins.set(e.target, `${pins.get(e.target) ?? ''} ${e.targetPin}`);
+  return pins;
+});
 
 export const TYPE_COLORS: Record<string, string> = {
   text: '#e64980',
@@ -29,7 +39,7 @@ export const TYPE_COLORS: Record<string, string> = {
 };
 
 export function useNameLookup(): NameLookup {
-  const project = useProjectStore((s) => s.project);
+  const project = useNamedParts();
   return useMemo(() => makeNameLookup(project), [project]);
 }
 
@@ -49,8 +59,9 @@ function PinHandle({ pin, side }: { pin: Pin; side: 'in' | 'out' }) {
 }
 
 function BlockNodeInner({ id, selected }: NodeProps) {
-  const node = useProjectStore((s) => s.project.graph.nodes.find((n) => n.id === id));
-  const edges = useProjectStore((s) => s.project.graph.edges);
+  const node = useProjectStore((s) => nodesById(s.project.graph.nodes).get(id));
+  // The wired input pins, as one string so it only changes when they do.
+  const wired = useProjectStore((s) => wiredPins(s.project.graph.edges).get(id) ?? '');
   const updateNodeConfig = useProjectStore((s) => s.updateNodeConfig);
   const flashing = useRuntimeStore((s) => Boolean(s.flashing[id]));
   const error = useRuntimeStore((s) => (s.error?.nodeId === id ? s.error.message : null));
@@ -58,10 +69,7 @@ function BlockNodeInner({ id, selected }: NodeProps) {
   const paused = useDebugStore((s) => s.held[0]?.nodeId === id);
   const names = useNameLookup();
 
-  const connectedIn = useMemo(
-    () => new Set(edges.filter((e) => e.target === id).map((e) => e.targetPin)),
-    [edges, id],
-  );
+  const connectedIn = useMemo(() => new Set(wired.split(' ')), [wired]);
 
   const outside = useProjectStore((s) => readsOutside(s.project.graph).get(id) ?? null);
   if (!node) return null;
