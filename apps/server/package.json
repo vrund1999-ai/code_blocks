@@ -12,7 +12,7 @@
     "@anthropic-ai/sdk": "^1.25.0",
     "@code-blocks/engine": "*",
     "@hono/node-server": "^2.2.0",
-    "hono": "^4.13.18",
+    "hono": "^5.0.6",
     "nodemailer": "^10.6.8",
     "undici": "^8.14.1",
     "zod": "^4.6.7"
