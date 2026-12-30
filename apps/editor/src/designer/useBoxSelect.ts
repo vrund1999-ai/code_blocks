@@ -49,8 +49,15 @@ export function useBoxSelect(enabled: boolean) {
       if (!drawing) return;
       // The click that follows a drag would undo the selection.
       const swallow = (e: MouseEvent) => e.stopPropagation();
+      const allow = () => {
+        window.removeEventListener('click', swallow, true);
+        window.removeEventListener('pointerdown', allow, true);
+      };
       window.addEventListener('click', swallow, true);
-      setTimeout(() => window.removeEventListener('click', swallow, true));
+      // A drag may have no click after it. A busy browser can handle the next
+      // click before the timer runs, so the next press ends this too.
+      window.addEventListener('pointerdown', allow, true);
+      setTimeout(allow);
     };
     stop.current();
     stop.current = () => {
