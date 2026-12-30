@@ -18,6 +18,11 @@ export interface DeploymentStore {
   /** False when the project wasn't deployed. */
   remove(projectId: string): boolean;
   all(): Deployment[];
+  /**
+   * Takes a scheduled run, so only one of the servers sharing the database does
+   * it. True for the first to ask.
+   */
+  claim(projectId: string, nodeId: string, due: number): boolean;
 }
 
 export class SqliteDeployments implements DeploymentStore {
@@ -27,6 +32,12 @@ export class SqliteDeployments implements DeploymentStore {
         project_id TEXT PRIMARY KEY,
         data TEXT NOT NULL,
         deployed_at TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS schedule_claims (
+        project_id TEXT NOT NULL,
+        node_id TEXT NOT NULL,
+        due INTEGER NOT NULL,
+        PRIMARY KEY (project_id, node_id, due)
       ) STRICT;
     `);
   }
@@ -47,6 +58,14 @@ export class SqliteDeployments implements DeploymentStore {
 
   remove(projectId: string): boolean {
     return Number(this.db.prepare('DELETE FROM deployments WHERE project_id = ?').run(projectId).changes) > 0;
+  }
+
+  claim(projectId: string, nodeId: string, due: number): boolean {
+    // Claims from before yesterday can't be asked about again.
+    this.db.prepare('DELETE FROM schedule_claims WHERE project_id = ? AND node_id = ? AND due < ?').run(projectId, nodeId, due - 86_400_000);
+    return (
+      Number(this.db.prepare('INSERT OR IGNORE INTO schedule_claims (project_id, node_id, due) VALUES (?, ?, ?)').run(projectId, nodeId, due).changes) > 0
+    );
   }
 
   all(): Deployment[] {
