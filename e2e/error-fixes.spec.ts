@@ -35,7 +35,8 @@ test('a block with nothing to pick offers to make it', async ({ app }) => {
 test.describe('signed in', () => {
 test.use({ signedIn: true });
 
-test('a problem with no simple fix can be put to Claude', async ({ appNoBoot: app, seed }) => {
+test('a problem with no simple fix can be put to Claude', async ({ appNoBoot: app, seed, browserName }) => {
+  test.fixme(browserName === 'firefox', 'QE-11: the click on a long-running handler never returns in Firefox automation');
   const b = build('Loop App');
   const count = b.variable('count', 'number', 0);
   const button = b.element('button', 'Go', { label: 'Go' });

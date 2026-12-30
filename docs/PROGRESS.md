@@ -508,7 +508,7 @@ Themes included:
 | QE-8 | Visual regression screenshots | ✅ | 2026-12-30 | [#108](https://github.com/vrund1999-ai/code_blocks/pull/108) |
 | QE-9 | Raise unit test coverage | ✅ | 2026-11-15 | [#46](https://github.com/vrund1999-ai/code_blocks/pull/46) |
 | QE-10 | React Flow attribution review | ✅ | 2026-11-13 | [#25](https://github.com/vrund1999-ai/code_blocks/pull/25) |
-| QE-11 | Drag tests in Firefox / WebKit | ⬜ | | |
+| QE-11 | Drag tests in Firefox / WebKit | 🟨 | | |
 | QE-12 | Stray 401 after signing out in an accounts test | ✅ | 2026-11-14 | [#34](https://github.com/vrund1999-ai/code_blocks/pull/34) |
 | QE-13 | Connect and move blocks without a mouse | ✅ | 2026-11-15 | [#45](https://github.com/vrund1999-ai/code_blocks/pull/45) |
 | QE-14 | Accessibility checks for built apps | ✅ | 2026-12-28 | [#81](https://github.com/vrund1999-ai/code_blocks/pull/81) |

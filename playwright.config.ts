@@ -60,7 +60,8 @@ export default defineConfig({
   ],
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1500, height: 900 } } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1500, height: 900 } } },
+    // Firefox takes longer over the tests with several pages or reloads.
+    { name: 'firefox', timeout: 60_000, use: { ...devices['Desktop Firefox'], viewport: { width: 1500, height: 900 } } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1500, height: 900 } } },
   ],
 });

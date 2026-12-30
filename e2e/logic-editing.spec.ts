@@ -56,8 +56,7 @@ test('wires a new action after Set text and runs it', async ({ app }) => {
   await expect(app.toasts(app.logicPreview).first()).toHaveText('Hello!');
 });
 
-test('rejects a wire from an exec pin into a data pin', async ({ app, browserName }) => {
-  test.fixme(browserName === 'firefox', 'QE-11: this pointer drag hangs in Firefox automation');
+test('rejects a wire from an exec pin into a data pin', async ({ app }) => {
   await app.connect(app.block('event.click'), 'next', app.block('data.join'), 'a');
   await expect(app.edges).toHaveCount(3);
 });

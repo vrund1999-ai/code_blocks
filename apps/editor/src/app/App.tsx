@@ -119,7 +119,8 @@ export function App() {
   const [drawer, setDrawer] = useDrawer();
   useEffect(() => {
     if (!ready) return;
-    void loadLogic();
+    // Only to have it ready: if this is cut short, opening the tab loads it again.
+    loadLogic().catch(() => {});
     // A first visit offers the tutorial, once.
     if (openedStarter()) offerTutorialOnce();
   }, [ready]);
