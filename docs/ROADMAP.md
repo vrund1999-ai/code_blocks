@@ -123,6 +123,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | UX-18 | Save status readable in a full toolbar | P3 | Shipped: the status no longer shrinks. When the toolbar is full it shows just an icon, with the words on hover and for screen readers. Room is kept for the usual words, so buttons don't move as *Saving…* becomes *Saved* |
 | UX-20 | Shared projects in All projects | P3 | Shipped: the gallery shows what others shared with you, with a picture and who it’s from |
 | UX-21 | The tutorial’s card stays out of the way on a phone | P3 | Shipped: the card sits above the bar of panel buttons, and menus open over it |
+| UX-22 | A recording in the README of an app being built and run | P3 | Shipped: a GIF of a stock price board, with sample prices. The file is on the `pr-assets` branch under `readme/` |
 
 ## 4. UI elements and styling
 | ID | Item | Priority | Notes |
