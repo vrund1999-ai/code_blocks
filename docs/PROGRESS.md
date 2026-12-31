@@ -429,7 +429,7 @@ Themes included:
 | PL-13 | Live updates keep your selection | ✅ | 2026-12-31 | [#124](https://github.com/vrund1999-ai/code_blocks/pull/124) |
 | PL-14 | Unsent changes stay after a turn is taken over | ✅ | 2026-12-31 | [#125](https://github.com/vrund1999-ai/code_blocks/pull/125) |
 | PL-15 | Done editing warns about an unsaved change | ✅ | 2026-12-31 | [#126](https://github.com/vrund1999-ai/code_blocks/pull/126) |
-| PL-16 | An unsaved change is kept as a copy | ✅ | 2026-12-31 | |
+| PL-16 | An unsaved change is kept as a copy | ✅ | 2026-12-31 | [#128](https://github.com/vrund1999-ai/code_blocks/pull/128) |
 
 ### 3. Editor UX
 | ID | Item | Status | Completed | PR |
