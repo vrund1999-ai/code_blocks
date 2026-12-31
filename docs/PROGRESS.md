@@ -422,7 +422,7 @@ Themes included:
 | PL-9 | Server requests from published apps | ✅ | 2026-12-27 | [#76](https://github.com/vrund1999-ai/code_blocks/pull/76) |
 | PL-10 | Limits on invited editors | ✅ | 2026-12-31 | [#118](https://github.com/vrund1999-ai/code_blocks/pull/118) |
 | PL-11 | Shared projects stay up to date while you look | ✅ | 2026-12-31 | [#119](https://github.com/vrund1999-ai/code_blocks/pull/119) |
-| PL-12 | An invitation links to the project | ✅ | 2026-12-31 |  |
+| PL-12 | An invitation links to the project | ✅ | 2026-12-31 | [#120](https://github.com/vrund1999-ai/code_blocks/pull/120) |
 
 ### 3. Editor UX
 | ID | Item | Status | Completed | PR |
