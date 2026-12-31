@@ -52,6 +52,7 @@ describe('sharing a project', () => {
     const mail = mailer.sent.at(-1)!;
     expect(mail).toMatchObject({ to: 'bo@example.com', subject: 'A project was shared with you on Code Blocks' });
     expect(mail.text).toContain('ada@example.com shared');
+    expect(mail.text).toContain('https://blocks.test/#shared=p1\n');
     // Nothing the owner typed, such as the project's name, reaches the stranger.
     expect(mail.text).not.toContain('bad.example');
 
