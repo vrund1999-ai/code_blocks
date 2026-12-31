@@ -63,7 +63,8 @@ const versions = new Map<string, number>();
 const refused = new Set<string>();
 /** The project as last saved, so unchanged projects aren't sent again. */
 let lastSaved: Project | null = null;
-let queued: { project: Project; replace: boolean } | null = null;
+/** What's waiting to be sent: the latest copy of each project, so switching projects drops nothing. */
+const queued = new Map<string, { project: Project; replace: boolean }>();
 /** The open project is the starter one opened on boot, not changed yet, so it isn't kept anywhere. */
 let starter = false;
 /** Did boot open the starter project, as on a first visit? */
@@ -140,7 +141,7 @@ export function saveCurrent({ replace = false } = {}) {
     return setStatus(project.id, 'refused', problem);
   }
   if (status === 'conflict' && !replace) return keepHere(project);
-  queued = { project, replace };
+  queued.set(project.id, { project, replace });
   void push();
 }
 
@@ -148,15 +149,15 @@ async function push() {
   if (pushing) return;
   pushing = true;
   try {
-    while (queued) {
-      const { project, replace } = queued;
-      queued = null;
+    for (const [id, { project, replace }] of queued) {
+      // Taken out first: a change made while it's being sent goes to the back of the line.
+      queued.delete(id);
       setStatus(project.id, 'saving');
       try {
         const { version } = await saveToAccount(project, replace ? 'any' : baseVersion(project.id));
         versions.set(project.id, version);
         forgetLocalCopy(project.id);
-        if (!queued) setStatus(project.id, 'saved');
+        if (!queued.has(id)) setStatus(id, 'saved');
       } catch (err) {
         await failed(project, err);
       }
@@ -170,7 +171,7 @@ async function failed(project: Project, err: unknown) {
   if (err instanceof ApiError && err.status === 423) {
     // Someone it's shared with is editing it now. Saved here until they're done.
     keepHere(project);
-    queued = null;
+    queued.delete(project.id);
     if (openId() === project.id) setHeld(project.id, await holderOf(project.id));
     return setStatus(project.id, 'refused', err.message);
   }
@@ -187,9 +188,10 @@ async function failed(project: Project, err: unknown) {
       // Treated as changed elsewhere.
     }
     keepHere(project);
-    if (queued?.project.id === project.id && !queued.replace) {
-      keepHere(queued.project);
-      queued = null;
+    const next = queued.get(project.id);
+    if (next && !next.replace) {
+      keepHere(next.project);
+      queued.delete(project.id);
     }
     return setStatus(project.id, 'conflict', err.message);
   }
