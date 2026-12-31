@@ -58,6 +58,8 @@ This file tracks completion of the items in [ROADMAP.md](ROADMAP.md).
 | Tidy up | 2026-11-16 | [#53](https://github.com/vrund1999-ai/code_blocks/pull/53) | See below |
 | Tutorial (fifth wave done) | 2026-11-16 | [#54](https://github.com/vrund1999-ai/code_blocks/pull/54) | See below |
 | Themes | 2026-11-16 | [#55](https://github.com/vrund1999-ai/code_blocks/pull/55) | See below |
+| Email from your app, and confirmed addresses | 2026-12-31 | [#112](https://github.com/vrund1999-ai/code_blocks/pull/112)–[#113](https://github.com/vrund1999-ai/code_blocks/pull/113) | BE-9, BE-16 |
+| Sharing a project to view or edit | 2026-12-31 | [#114](https://github.com/vrund1999-ai/code_blocks/pull/114)–[#126](https://github.com/vrund1999-ai/code_blocks/pull/126) | PL-4, PL-10 to PL-15, UX-20, BE-17 |
 
 v1 included:
 - **Design tab:** drag-and-drop UI designer, inspector, and binding element settings to variables.
