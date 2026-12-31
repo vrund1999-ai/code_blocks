@@ -113,6 +113,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | UX-16 | Copy, paste and colours for graph comments and groups | P3 | Shipped: copy, cut, paste and duplicate include notes and frames, and a frame takes what's inside it (its copy lands below, so the two don't hold each other's blocks). A selected one has a bar with six colours and size buttons, usable from the keyboard |
 | UX-17 | Toolbar fits narrower windows | P3 | Shipped: when it runs out of room the toolbar drops words a step at a time (the app's name, then the labels of Export, Import, Server and Publish, then the tabs, account and problem message), keeping icons and the buttons' names for screen readers. Every button fits down to 768 px; narrower phones are part of UX-19 |
 | UX-18 | Save status readable in a full toolbar | P3 | Shipped: the status no longer shrinks. When the toolbar is full it shows just an icon, with the words on hover and for screen readers. Room is kept for the usual words, so buttons don't move as *Saving…* becomes *Saved* |
+| UX-20 | Shared projects in All projects | P3 | Shipped: the gallery shows what others shared with you, with a picture and who it’s from |
 
 ## 4. UI elements and styling
 | ID | Item | Priority | Notes |
