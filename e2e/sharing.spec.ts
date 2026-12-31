@@ -185,6 +185,12 @@ test('someone invited to edit takes turns with the owner', async ({ appNoBoot: a
   await theirName.fill('Too late');
   await expect(page.getByText('Changes not saved yet can be kept with “Make a copy”.').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Make a copy' })).toBeVisible();
+  // The change that couldn't be sent stays on screen, however the project changes, until it's copied.
+  await rename(app.page, name, 'The owner’s again');
+  await page.clock.runFor(15_000);
+  await expect(page.getByRole('status').filter({ hasText: `${account!.email} is editing` })).toBeVisible();
+  await page.clock.runFor(15_000);
+  await expect(theirName).toHaveValue('Too late');
 
   // A turn left alone ends by itself.
   await endTurn();
