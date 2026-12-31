@@ -19,7 +19,7 @@ export async function listSaved(): Promise<SavedProjectMeta[]> {
 }
 
 export function openSaved(id: string) {
-  return call<{ project: Project; version: number; updatedAt: number }>(url(id), {}, PROJECTS_OFFLINE);
+  return call<{ project: Project; version: number; updatedAt: number; editors?: boolean }>(url(id), {}, PROJECTS_OFFLINE);
 }
 
 /**
@@ -66,6 +66,14 @@ export interface SharedProjectMeta {
   updatedAt: number;
   /** The owner's email. */
   owner: string;
+  role: ShareRole;
+}
+
+export type ShareRole = 'view' | 'edit';
+
+export interface Share {
+  email: string;
+  role: ShareRole;
 }
 
 /** Projects others have shared with you. `needsConfirm` says some wait for your address to be confirmed. */
@@ -74,19 +82,44 @@ export function listShared() {
 }
 
 export function openSharedProject(id: string) {
-  return call<{ project: Project; owner: string }>(`/api/shared/${encodeURIComponent(id)}`, {}, PROJECTS_OFFLINE);
+  return call<{ project: Project; version: number; owner: string; role: ShareRole; holder: string | null }>(shared(id), {}, PROJECTS_OFFLINE);
+}
+
+const shared = (id: string) => `/api/shared/${encodeURIComponent(id)}`;
+
+/** Takes, or renews, your turn to edit a shared project. Rejects with a 423 ApiError while someone else has it. */
+export function lockShared(id: string) {
+  return call<{ project: Project; version: number }>(`${shared(id)}/lock`, { method: 'POST' }, PROJECTS_OFFLINE);
+}
+
+/** Ends your turn. `keepalive` lets it be sent as the page closes. */
+export function unlockShared(id: string, keepalive = false) {
+  return call<{ ok: true }>(`${shared(id)}/lock`, { method: 'DELETE', keepalive }, PROJECTS_OFFLINE);
+}
+
+export function saveShared(project: Project, baseVersion: number) {
+  return call<{ version: number }>(shared(project.id), { method: 'PUT', body: JSON.stringify({ project, baseVersion }) }, PROJECTS_OFFLINE);
+}
+
+/** Who else is editing your project, and whether anyone else may. */
+export function ownLock(id: string) {
+  return call<{ holder: string | null; editors: boolean }>(`${url(id)}/lock`, {}, PROJECTS_OFFLINE);
+}
+
+export function takeOverLock(id: string) {
+  return call<{ ok: true }>(`${url(id)}/lock`, { method: 'DELETE' }, PROJECTS_OFFLINE);
 }
 
 export function listShares(id: string) {
-  return call<{ shares: string[] }>(`${url(id)}/shares`, {}, PROJECTS_OFFLINE);
+  return call<{ shares: Share[] }>(`${url(id)}/shares`, {}, PROJECTS_OFFLINE);
 }
 
-export function share(id: string, email: string) {
-  return call<{ shares: string[]; message?: string }>(`${url(id)}/shares`, { method: 'POST', body: JSON.stringify({ email }) }, PROJECTS_OFFLINE);
+export function share(id: string, email: string, role: ShareRole) {
+  return call<{ shares: Share[]; message?: string }>(`${url(id)}/shares`, { method: 'POST', body: JSON.stringify({ email, role }) }, PROJECTS_OFFLINE);
 }
 
 export function removeShare(id: string, email: string) {
-  return call<{ shares: string[] }>(`${url(id)}/shares/${encodeURIComponent(email)}`, { method: 'DELETE' }, PROJECTS_OFFLINE);
+  return call<{ shares: Share[] }>(`${url(id)}/shares/${encodeURIComponent(email)}`, { method: 'DELETE' }, PROJECTS_OFFLINE);
 }
 
 export function deleteSaved(id: string) {

@@ -3,7 +3,7 @@ import { createApp } from './app';
 import { openDatabase } from './db';
 import { DEFAULT_LIMITS } from './limits';
 import { MemoryMailer } from './mailer';
-import { CONFIRM_TO_SHARE, NOT_SHARED, SAVE_TO_SHARE, SHARE_WITH_YOURSELF, TOO_MANY_INVITES } from './shareRoutes';
+import { beingEdited, CONFIRM_TO_SHARE, NOT_EDITING, NOT_SHARED, ONLY_TO_LOOK, OWNER_DELETES_TABLES, SAVE_TO_SHARE, SHARE_WITH_YOURSELF, TOO_MANY_INVITES } from './shareRoutes';
 import { signedIn } from './testAuth';
 import { SqliteUsers } from './users';
 
@@ -35,7 +35,7 @@ async function setup(opts: Parameters<typeof createApp>[0] = {}) {
   };
   const ada = await account('ada@example.com');
   await ada('/api/projects/p1', send('PUT', { project: project('p1') }));
-  const invite = (email: string) => ada('/api/projects/p1/shares', send('POST', { email }));
+  const invite = (email: string, role = 'view') => ada('/api/projects/p1/shares', send('POST', { email, role }));
   return { mailer, ada, account, confirm, invite };
 }
 
@@ -48,7 +48,7 @@ describe('sharing a project', () => {
   it('lets an invited, confirmed address read it and nothing else of it', async () => {
     const { mailer, invite, account, confirm } = await setup();
     const res = await invite(' Bo@Example.com ');
-    expect(await res.json()).toEqual({ shares: ['bo@example.com'], message: 'We’ve emailed bo@example.com an invitation.' });
+    expect(await res.json()).toEqual({ shares: [{ email: 'bo@example.com', role: 'view' }], message: 'We’ve emailed bo@example.com an invitation.' });
     const mail = mailer.sent.at(-1)!;
     expect(mail).toMatchObject({ to: 'bo@example.com', subject: 'A project was shared with you on Code Blocks' });
     expect(mail.text).toContain('ada@example.com shared');
@@ -115,5 +115,75 @@ describe('sharing a project', () => {
     expect(blocked.status).toBe(429);
     expect(await errorOf(blocked)).toContain(TOO_MANY_INVITES);
     expect(mailer.sent).toHaveLength(before + 2);
+  });
+});
+
+describe('editing a shared project', () => {
+  const table = { id: 't1', name: 'Guests', columns: [] };
+
+  async function shared() {
+    const t = await setup();
+    await t.ada('/api/projects/p1', send('PUT', { project: { ...project('p1'), tables: [table] }, baseVersion: 'any' }));
+    const bo = await t.account('bo@example.com');
+    const cy = await t.account('cy@example.com');
+    await t.invite('bo@example.com', 'edit');
+    await t.invite('cy@example.com', 'edit');
+    const save = (as: As, baseVersion: unknown, changes: object = {}, path = '/api/shared/p1') =>
+      as(path, send('PUT', { project: { ...project('p1'), tables: [table], ...changes }, baseVersion }));
+    return { ...t, bo, cy, save };
+  }
+  const versionOf = async (res: Response) => ((await res.json()) as { version: number }).version;
+
+  it('is for one person at a time, the owner included', async () => {
+    const { ada, bo, cy, save } = await shared();
+    // Without taking the lock, nothing is saved.
+    expect(await errorOf(await save(bo, 2))).toBe(NOT_EDITING);
+    const started = await bo('/api/shared/p1/lock', send('POST'));
+    expect(started.status).toBe(200);
+    const version = await versionOf(started);
+
+    for (const refused of [await cy('/api/shared/p1/lock', send('POST')), await save(cy, version), await save(ada, version, {}, '/api/projects/p1')]) {
+      expect(refused.status).toBe(423);
+      expect(await errorOf(refused)).toBe(beingEdited('bo@example.com'));
+    }
+    expect(await (await ada('/api/projects/p1/lock')).json()).toEqual({ holder: 'bo@example.com', editors: true });
+    expect(await (await ada('/api/projects/p1')).json()).toMatchObject({ editors: true });
+
+    const saved = await save(bo, version, { name: 'Bo was here' });
+    expect(await saved.json()).toEqual({ version: version + 1 });
+    expect(await (await ada('/api/projects/p1')).json()).toMatchObject({ project: { name: 'Bo was here' } });
+    // The copy from before their turn is kept.
+    const { versions } = (await (await ada('/api/projects/p1/versions')).json()) as { versions: { label: string }[] };
+    expect(versions.map((v) => v.label)).toContain('Before bo@example.com edited');
+
+    await bo('/api/shared/p1/lock', send('DELETE'));
+    expect((await cy('/api/shared/p1/lock', send('POST'))).status).toBe(200);
+  });
+
+  it('can be taken over by the owner, whose save keeps others out for a while', async () => {
+    const { ada, bo, cy, save } = await shared();
+    const version = await versionOf(await bo('/api/shared/p1/lock', send('POST')));
+    await ada('/api/projects/p1/lock', send('DELETE'));
+    expect((await save(ada, version, {}, '/api/projects/p1')).status).toBe(200);
+    expect((await save(bo, version)).status).toBe(423);
+    expect(await errorOf(await cy('/api/shared/p1/lock', send('POST')))).toBe(beingEdited('ada@example.com'));
+  });
+
+  it('keeps the owner’s tables, and never replaces a copy it hasn’t seen', async () => {
+    const { bo, save } = await shared();
+    const version = await versionOf(await bo('/api/shared/p1/lock', send('POST')));
+    expect(await errorOf(await save(bo, version, { tables: [] }))).toBe(OWNER_DELETES_TABLES);
+    expect((await save(bo, 'any')).status).toBe(400);
+    expect((await save(bo, version - 1)).status).toBe(409);
+  });
+
+  it('stops when they may only look, or are removed', async () => {
+    const { ada, bo, invite, save } = await shared();
+    const version = await versionOf(await bo('/api/shared/p1/lock', send('POST')));
+    await invite('bo@example.com', 'view');
+    expect(await errorOf(await save(bo, version))).toBe(ONLY_TO_LOOK);
+    expect(await (await ada('/api/projects/p1/lock')).json()).toMatchObject({ holder: null });
+    await ada('/api/projects/p1/shares/bo%40example.com', send('DELETE'));
+    expect((await bo('/api/shared/p1/lock', send('POST'))).status).toBe(404);
   });
 });
