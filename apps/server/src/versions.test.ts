@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from './db';
-import { MAX_AUTO_VERSIONS, MAX_LABELLED_VERSIONS, SqliteProjects, VERSION_EVERY_MS } from './projects';
+import { MAX_AUTO_VERSIONS, MAX_LABELLED_VERSIONS, MAX_TURN_VERSIONS, SqliteProjects, VERSION_EVERY_MS } from './projects';
 import type { Project } from '@code-blocks/engine/project';
 
 const project = (name: string, id = 'p1'): Project => ({
@@ -69,6 +69,20 @@ describe('project version history', () => {
     for (let i = 0; i < MAX_LABELLED_VERSIONS; i++) s.keep(project(`k${i}`), 'Kept');
     expect(s.versions('p1').filter((v) => v.label !== null)).toHaveLength(MAX_LABELLED_VERSIONS);
     expect(names(s)).not.toContain('mine');
+  });
+
+  it('keeps copies from before other people’s turns apart, so they never push out the owner’s', () => {
+    const s = store();
+    s.keep(project('mine'), 'Mine', 0);
+    // A turn with nothing changed adds no copy.
+    s.keepBeforeTurn(project('mine'), 'Before bo edited', 1);
+    expect(s.versions('p1').map((v) => v.label)).toEqual(['Mine']);
+    for (let i = 0; i < MAX_LABELLED_VERSIONS + 5; i++) {
+      s.keepBeforeTurn(project(`t${i}`), 'Before bo edited', i + 2);
+      s.keepBeforeTurn(project(`t${i}`), 'Before cy edited', i + 2);
+    }
+    expect(s.versions('p1')).toHaveLength(MAX_TURN_VERSIONS + 1);
+    expect(names(s).at(-1)).toBe('mine');
   });
 
   it('belongs to its project and goes with it', () => {

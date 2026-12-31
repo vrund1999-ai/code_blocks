@@ -182,7 +182,7 @@ export function sharedRoutes({ shares, projects, users }: Pick<ShareOptions, 'sh
     const other = heldByOther(id, p.user);
     if (other) return locked(c, other);
     // The start of a turn: the copy from before it can be brought back.
-    if (shares.holder(id)?.userId !== p.user.id) projects.keep(p.saved.project, `Before ${p.user.email} edited`.slice(0, MAX_LABEL));
+    if (shares.holder(id)?.userId !== p.user.id) projects.keepBeforeTurn(p.saved.project, `Before ${p.user.email} edited`.slice(0, MAX_LABEL));
     shares.lock(id, p.user, EDITOR_LOCK_MS);
     return c.json({ project: p.saved.project, version: p.saved.version });
   });

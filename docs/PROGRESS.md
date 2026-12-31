@@ -406,6 +406,7 @@ Themes included:
 | BE-14 | Share rate limits between server instances | ✅ | 2026-12-30 | [#103](https://github.com/vrund1999-ai/code_blocks/pull/103) |
 | BE-15 | Run scheduled workflows once across server copies | ✅ | 2026-12-30 | [#106](https://github.com/vrund1999-ai/code_blocks/pull/106) |
 | BE-16 | Confirm an account’s email address | ✅ | 2026-12-30 | [#113](https://github.com/vrund1999-ai/code_blocks/pull/113) |
+| BE-17 | Editing turns can’t push out named versions | ✅ | 2026-12-31 | [#122](https://github.com/vrund1999-ai/code_blocks/pull/122) |
 | BE-13 | Try server workflows without deploying | ✅ | 2026-11-13 | [#26](https://github.com/vrund1999-ai/code_blocks/pull/26) |
 
 ### 2. Platform
@@ -523,4 +524,4 @@ Themes included:
 
 ---
 
-**Totals:** 99 / 101 done · 1 in progress
+**Totals:** 100 / 102 done · 1 in progress
