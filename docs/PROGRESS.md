@@ -420,6 +420,7 @@ Themes included:
 | PL-7 | Password reset and account settings | ✅ | 2026-11-14 | [#37](https://github.com/vrund1999-ai/code_blocks/pull/37) |
 | PL-8 | Visitor access for published apps | ✅ | 2026-11-14 | [#36](https://github.com/vrund1999-ai/code_blocks/pull/36) |
 | PL-9 | Server requests from published apps | ✅ | 2026-12-27 | [#76](https://github.com/vrund1999-ai/code_blocks/pull/76) |
+| PL-10 | Limits on invited editors | ✅ | 2026-12-31 |  |
 
 ### 3. Editor UX
 | ID | Item | Status | Completed | PR |
@@ -520,4 +521,4 @@ Themes included:
 
 ---
 
-**Totals:** 96 / 98 done · 1 in progress
+**Totals:** 97 / 99 done · 1 in progress

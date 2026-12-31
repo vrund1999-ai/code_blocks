@@ -12,6 +12,7 @@ import {
   type VisitorAccess,
 } from '@code-blocks/engine/tables';
 import { openAccountMenu } from '../data/authStore';
+import { useTogether } from '../data/together';
 import { useTableRows, type TableRows } from '../data/useTableRows';
 import type { Row } from '../data/rowsApi';
 import { useProjectStore } from '../model/projectStore';
@@ -227,6 +228,9 @@ const VISITOR_HINTS: Record<VisitorAccess, string> = {
 /** What visitors of the published app may do with the table's rows. Only the owner changes or deletes rows. */
 function VisitorAccessField({ table }: { table: DataTable }) {
   const visitors = table.visitors ?? 'read';
+  const projectId = useProjectStore((s) => s.project.id);
+  // What visitors may do takes effect when the owner publishes, so it's theirs to set.
+  const theirs = useTogether((s) => s.together?.id === projectId && s.together.role !== 'owner');
   return (
     <div className="visitor-access">
       <label className="field-label" htmlFor={`visitors-${table.id}`}>
@@ -236,6 +240,8 @@ function VisitorAccessField({ table }: { table: DataTable }) {
         id={`visitors-${table.id}`}
         className="field-input"
         value={visitors}
+        disabled={theirs}
+        title={theirs ? 'Only the project’s owner can change this.' : undefined}
         onChange={(e) => useProjectStore.getState().setTableVisitors(table.id, e.target.value as VisitorAccess)}
       >
         {VISITOR_ACCESS.map((v) => (

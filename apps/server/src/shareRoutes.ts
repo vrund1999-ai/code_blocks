@@ -34,6 +34,7 @@ export const NOT_SHARED = 'This project isn’t shared with you.';
 export const ONLY_TO_LOOK = 'This project was shared with you to look at, not to edit.';
 export const NOT_EDITING = 'Your turn to edit this project has ended.';
 export const OWNER_DELETES_TABLES = 'Only the project’s owner can delete a table, as its rows would be lost. Undo that to carry on saving.';
+export const OWNER_SETS_VISITORS = 'Only the project’s owner can change what visitors may do with a table’s rows. Undo that to carry on saving.';
 export const beingEdited = (email: string) => `${email} is editing this project.`;
 
 const problem = (message: string) => ({ error: { message } });
@@ -197,6 +198,11 @@ export function sharedRoutes({ shares, projects, users }: Pick<ShareOptions, 'sh
     if (typeof req.base !== 'number') return c.json(problem('"baseVersion" must be the version the project was opened at.'), 400);
     const tables = new Set(req.project.tables.map((t) => t.id));
     if (p.saved.project.tables.some((t) => !tables.has(t.id))) return c.json(problem(OWNER_DELETES_TABLES), 403);
+    // What visitors may do takes effect when the owner next publishes, so it's the owner's to set.
+    const before = new Map(p.saved.project.tables.map((t) => [t.id, t.visitors ?? 'read']));
+    if (req.project.tables.some((t) => (t.visitors ?? 'read') !== (before.get(t.id) ?? 'read'))) {
+      return c.json(problem(OWNER_SETS_VISITORS), 403);
+    }
     const result = projects.save(p.owner.id, req.project, req.base);
     if (!result.ok) return c.json({ ...problem(CHANGED_ELSEWHERE), current: result.current }, 409);
     shares.lock(id, p.user, EDITOR_LOCK_MS);
