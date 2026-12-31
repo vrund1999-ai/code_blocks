@@ -58,8 +58,15 @@ This file tracks completion of the items in [ROADMAP.md](ROADMAP.md).
 | Tidy up | 2026-11-16 | [#53](https://github.com/vrund1999-ai/code_blocks/pull/53) | See below |
 | Tutorial (fifth wave done) | 2026-11-16 | [#54](https://github.com/vrund1999-ai/code_blocks/pull/54) | See below |
 | Themes | 2026-11-16 | [#55](https://github.com/vrund1999-ai/code_blocks/pull/55) | See below |
+| Editing shortcuts and custom blocks | 2026-12-23 | [#64](https://github.com/vrund1999-ai/code_blocks/pull/64)–[#67](https://github.com/vrund1999-ai/code_blocks/pull/67) | UX-4 to UX-6, LB-6 |
+| Building and changing apps from a description | 2026-12-23 | [#68](https://github.com/vrund1999-ai/code_blocks/pull/68)–[#69](https://github.com/vrund1999-ai/code_blocks/pull/69) | AI-1, AI-4 |
+| Layouts, loops and project history | 2026-12-27 | [#70](https://github.com/vrund1999-ai/code_blocks/pull/70)–[#77](https://github.com/vrund1999-ai/code_blocks/pull/77) | EL-11, LB-8, LB-10, UX-13, RT-7, PL-5, PL-9, BE-12 |
+| Selection, icons and accessibility | 2026-12-28 | [#78](https://github.com/vrund1999-ai/code_blocks/pull/78)–[#82](https://github.com/vrund1999-ai/code_blocks/pull/82) | UX-14, UX-15, EL-7, QE-14, QE-16 |
+| AI help, the debugger and editor polish | 2026-12-29 | [#83](https://github.com/vrund1999-ai/code_blocks/pull/83)–[#89](https://github.com/vrund1999-ai/code_blocks/pull/89) | AI-2, AI-3, AI-5, UX-10, UX-17, UX-18, RT-3 |
+| Gallery, themes, variables and run history | 2026-12-30 | [#94](https://github.com/vrund1999-ai/code_blocks/pull/94)–[#102](https://github.com/vrund1999-ai/code_blocks/pull/102) | UX-16, RT-6, LB-7, LB-11, EL-10, EL-12, PL-6, QE-7 |
+| Larger apps, more servers, touch and phones | 2026-12-30 | [#103](https://github.com/vrund1999-ai/code_blocks/pull/103)–[#111](https://github.com/vrund1999-ai/code_blocks/pull/111) | BE-14, BE-15, UX-11, UX-19, QE-6, QE-8, QE-11 (in progress), LB-12 |
 | Email from your app, and confirmed addresses | 2026-12-31 | [#112](https://github.com/vrund1999-ai/code_blocks/pull/112)–[#113](https://github.com/vrund1999-ai/code_blocks/pull/113) | BE-9, BE-16 |
-| Sharing a project to view or edit | 2026-12-31 | [#114](https://github.com/vrund1999-ai/code_blocks/pull/114)–[#126](https://github.com/vrund1999-ai/code_blocks/pull/126) | PL-4, PL-10 to PL-15, UX-20, BE-17 |
+| Sharing a project to view or edit | 2026-12-31 | [#114](https://github.com/vrund1999-ai/code_blocks/pull/114)–[#128](https://github.com/vrund1999-ai/code_blocks/pull/128) | PL-4, PL-10 to PL-16, UX-20, BE-17 |
 
 v1 included:
 - **Design tab:** drag-and-drop UI designer, inspector, and binding element settings to variables.
