@@ -31,3 +31,20 @@ test('on a phone the whole toolbar is reachable and the panels are drawers', asy
   await expect(page.getByRole('complementary', { name: 'Blocks and variables' })).toBeVisible();
   expect(await wide()).toBeLessThanOrEqual(390);
 });
+
+test.describe('on a first visit', () => {
+  test.use({ tutorial: true });
+
+  test('the tutorial’s offer covers neither the panel buttons nor an open menu', async ({ appNoBoot: app, page }) => {
+    await app.goto();
+    const offer = page.getByRole('dialog', { name: /Build your first app/ });
+    await expect(offer).toBeVisible();
+    // A tap fails if something else is on top of what's tapped.
+    const panels = page.getByRole('navigation', { name: 'Panels' });
+    await panels.getByRole('button', { name: '＋ Add' }).tap({ timeout: 5000 });
+    await panels.getByRole('button', { name: '＋ Add' }).tap();
+    await app.openProjects();
+    await page.getByRole('button', { name: /^Blank app/ }).tap({ timeout: 5000 });
+    await expect(app.projectName).toHaveValue('My App');
+  });
+});

@@ -290,7 +290,8 @@ textarea {
   border-radius: var(--radius);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
   padding: 6px;
-  z-index: 50;
+  /* Over the tutorial's card: a menu was just asked for. */
+  z-index: 55;
 }
 .menu-title {
   font-size: 11px;
@@ -3087,6 +3088,10 @@ a.icon-btn {
     z-index: 11;
     border: none;
     background: rgba(0, 0, 0, 0.25);
+  }
+  /* Clear of the bar of panel buttons. */
+  .tutorial {
+    bottom: 66px;
   }
   /* The bar stays above the scrim, so the same button closes its panel. */
   .phone-bar {

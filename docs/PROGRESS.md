@@ -448,6 +448,7 @@ Themes included:
 | UX-17 | Toolbar fits narrower windows | ✅ | 2026-12-29 | [#87](https://github.com/vrund1999-ai/code_blocks/pull/87) |
 | UX-18 | Save status readable in a full toolbar | ✅ | 2026-12-29 | [#89](https://github.com/vrund1999-ai/code_blocks/pull/89) |
 | UX-20 | Shared projects in All projects | ✅ | 2026-12-30 | [#116](https://github.com/vrund1999-ai/code_blocks/pull/116) |
+| UX-21 | The tutorial’s card stays out of the way on a phone | ✅ | 2026-12-31 |  |
 
 ### 4. UI elements and styling
 | ID | Item | Status | Completed | PR |
@@ -524,4 +525,4 @@ Themes included:
 
 ---
 
-**Totals:** 100 / 102 done · 1 in progress
+**Totals:** 101 / 103 done · 1 in progress
