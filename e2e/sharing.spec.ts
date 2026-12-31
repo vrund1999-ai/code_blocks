@@ -192,6 +192,23 @@ test('someone invited to edit takes turns with the owner', async ({ appNoBoot: a
   await page.clock.runFor(15_000);
   await expect(theirName).toHaveValue('Too late');
 
+  // Handing back with a change that couldn't be sent keeps it on screen too.
+  await endTurn();
+  await page.reload();
+  await page.getByRole('button', { name: 'Start editing' }).click();
+  await expect(page.getByRole('button', { name: 'Done editing' })).toBeVisible();
+  await page.route('**/api/shared/*', (route) => (route.request().method() === 'PUT' ? route.abort() : route.fallback()));
+  await theirName.fill('Never sent');
+  await page.getByRole('button', { name: 'Done editing' }).click();
+  await expect(page.getByText('Your last changes couldn’t be saved.').first()).toBeVisible();
+  await app.page.clock.runFor(15_000);
+  await rename(app.page, name, 'Moved on');
+  await page.clock.runFor(15_000);
+  await expect(page.getByRole('status').filter({ hasText: `${account!.email} is editing` })).toBeVisible();
+  await page.clock.runFor(15_000);
+  await expect(theirName).toHaveValue('Never sent');
+  await page.unroute('**/api/shared/*');
+
   // A turn left alone ends by itself.
   await endTurn();
   await page.reload();
