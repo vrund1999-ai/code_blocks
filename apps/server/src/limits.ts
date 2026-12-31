@@ -24,6 +24,8 @@ export interface Limits {
   reset: Limit;
   /** Links confirming an address, per email. */
   confirm: Limit;
+  /** Invitations to look at a project, per account. */
+  invite: Limit;
   /** Requests sent through the server (POST /api/fetch), per account. */
   fetch: Limit;
   /** Test runs from the editor (POST /api/run), per account. */
@@ -43,6 +45,7 @@ export const DEFAULT_LIMITS: Limits = {
   signUp: { count: 5, seconds: 60 * 60 },
   reset: { count: 3, seconds: 60 * 60 },
   confirm: { count: 3, seconds: 60 * 60 },
+  invite: { count: 20, seconds: 24 * 60 * 60 },
   fetch: { count: 60, seconds: 60 },
   run: { count: 60, seconds: 60 },
   workflow: { count: 120, seconds: 60 },

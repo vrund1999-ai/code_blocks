@@ -11,9 +11,11 @@ import { fetchRoutes } from './fetchRoutes';
 import type { GenerateApp, GenerateChanges } from './generate';
 import { generateRoutes } from './generateRoutes';
 import { GenerateUsage } from './generateUsage';
-import { clientAddress, MemoryCounts, rateLimit, RateLimiter, SqliteCounts, type Limit, type Limits } from './limits';
+import { DEFAULT_LIMITS, clientAddress, MemoryCounts, rateLimit, RateLimiter, SqliteCounts, type Limit, type Limits } from './limits';
 import type { Mailer } from './mailer';
 import { ProjectMail } from './projectMail';
+import { sharedRoutes, shareRoutes } from './shareRoutes';
+import { SqliteShares } from './shares';
 import { projectRoutes } from './projectRoutes';
 import { SqliteProjects } from './projects';
 import { SqlitePublications } from './publications';
@@ -65,6 +67,8 @@ export interface AppOptions {
   mailer?: Mailer;
   /** Where the editor is, for links in emails (PUBLIC_URL). */
   publicUrl?: string;
+  /** Who projects are shared with. In memory without it. */
+  shares?: SqliteShares;
   /** Sends *Email me* blocks' email. Left out, it's made from `mailer`, and without that they can't send. */
   projectMail?: ProjectMail;
 }
@@ -99,6 +103,8 @@ export function createApp(opts: AppOptions = {}) {
   app.use('/projects', requireUser);
   app.use('/published/*', csrf());
   app.use('/generate/*', csrf(), requireUser);
+  app.use('/shared/*', csrf(), requireUser);
+  const shares = opts.shares ?? new SqliteShares(openDatabase(':memory:'));
   const limits = opts.limits;
   const addressOf = (c: Parameters<typeof clientAddress>[0]) => clientAddress(c, !!opts.trustProxy);
   const limiter = (name: keyof Limits, limit: Limit) =>
@@ -136,6 +142,7 @@ export function createApp(opts: AppOptions = {}) {
       rows.removeProject(id);
       secrets.removeProject(id);
       store.removeProject(id);
+      shares.removeProject(id);
       // Cleared right away, so there's nothing left to do later.
       projects.forgetRemovals(id);
     }
@@ -157,7 +164,11 @@ export function createApp(opts: AppOptions = {}) {
       deleteProjects,
     }),
   );
-  app.route('/projects', projectRoutes(projects, workflows, publications));
+  app.route('/projects', projectRoutes(projects, workflows, publications, shares));
+  // Invitations are limited even with other limits off, as they email strangers.
+  const sharing = { shares, projects, users, mailer: opts.mailer, publicUrl: opts.publicUrl };
+  app.route('/projects', shareRoutes({ ...sharing, invites: limiter('invite', (limits ?? DEFAULT_LIMITS).invite) }));
+  app.route('/shared', sharedRoutes(sharing));
   app.route('/projects', publishRoutes(publications));
   app.route('/projects', rowRoutes(rows));
   app.route('/projects', workflowRoutes(workflows));

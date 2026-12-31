@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CellValue } from '@code-blocks/engine/tables';
+import { useProjectStore } from '../model/projectStore';
 import { pushToast } from '../runtime/runtimeStore';
 import { useAuthStore } from './authStore';
 import { addRow, deleteRow, listRows, OfflineError, updateRow, type Row } from './rowsApi';
@@ -36,8 +37,14 @@ export function useTableRows(projectId: string, tableId: string): TableRows {
   };
 
   const auth = useAuthStore((s) => s.status);
+  const viewing = useProjectStore((s) => !!s.viewing);
   const reload = useCallback(() => {
     const ticket = ++current.current;
+    if (viewing) {
+      setStatus('failed');
+      setMessage('The rows belong to the project’s owner, and aren’t shared.');
+      return;
+    }
     if (auth === 'guest') {
       setStatus('signed-out');
       setMessage('Rows are kept on the Code Blocks server. Sign in to add and see them.');
@@ -54,7 +61,7 @@ export function useTableRows(projectId: string, tableId: string): TableRows {
       },
       (err) => ticket === current.current && fail(err),
     );
-  }, [projectId, tableId, auth]);
+  }, [projectId, tableId, auth, viewing]);
 
   useEffect(() => {
     reload();

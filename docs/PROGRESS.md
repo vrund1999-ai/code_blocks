@@ -414,7 +414,7 @@ Themes included:
 | PL-1 | Accounts and sign-in | ✅ | 2026-11-13 | [#30](https://github.com/vrund1999-ai/code_blocks/pull/30) |
 | PL-2 | Cloud project storage | ✅ | 2026-11-13 | [#31](https://github.com/vrund1999-ai/code_blocks/pull/31) |
 | PL-3 | Publish to a URL | ✅ | 2026-11-14 | [#32](https://github.com/vrund1999-ai/code_blocks/pull/32) |
-| PL-4 | Sharing / collaboration | ⬜ | | |
+| PL-4 | Sharing / collaboration | 🟨 | | |
 | PL-5 | Version history | ✅ | 2026-12-27 | [#74](https://github.com/vrund1999-ai/code_blocks/pull/74) |
 | PL-6 | Project gallery | ✅ | 2026-12-30 | [#99](https://github.com/vrund1999-ai/code_blocks/pull/99) |
 | PL-7 | Password reset and account settings | ✅ | 2026-11-14 | [#37](https://github.com/vrund1999-ai/code_blocks/pull/37) |
@@ -519,4 +519,4 @@ Themes included:
 
 ---
 
-**Totals:** 94 / 97 done · 1 in progress
+**Totals:** 94 / 97 done · 2 in progress

@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { callConfig } from '@code-blocks/engine/nodes/custom';
 import { makeProject } from './factory';
-import { useProjectStore } from './projectStore';
+import { useProjectStore, onViewOnlyChange } from './projectStore';
 import { findInProject } from './tree';
 
 const store = () => useProjectStore.getState();
@@ -315,5 +315,28 @@ describe('custom blocks', () => {
     expect(config(defineCopy).name).not.toBe(config(define).name);
     expect(config(useCopy)).toMatchObject({ block: defineCopy, name: config(defineCopy).name });
     expect(config(use).block).toBe(define);
+  });
+});
+
+describe('a project that’s only being looked at', () => {
+  it('refuses every change, saying so, until another project is opened', () => {
+    const told = vi.fn();
+    onViewOnlyChange(told);
+    const p = makeProject('Theirs');
+    useProjectStore.getState().loadProject(p, { owner: 'ada@example.com' });
+    const s = () => useProjectStore.getState();
+    s().renameProject('Mine');
+    s().addElement('button', p.screens[0].root.id);
+    s().addNode('action.toast', { x: 0, y: 0 });
+    s().addScreen();
+    s().undo();
+    expect(s().project).toEqual(p);
+    expect(s().past).toEqual([]);
+    expect(told).toHaveBeenCalledTimes(4);
+
+    s().loadProject(makeProject('Own'));
+    s().renameProject('Renamed');
+    expect(s().project.name).toBe('Renamed');
+    onViewOnlyChange(() => {});
   });
 });

@@ -16,13 +16,14 @@ import {
   saveProject as saveLocal,
   setLastProject,
 } from '../model/persistence';
-import { useProjectStore } from '../model/projectStore';
+import { newId } from '../model/factory';
+import { onViewOnlyChange, useProjectStore } from '../model/projectStore';
 import type { Project } from '../model/types';
 import { pushToast } from '../runtime/runtimeStore';
 import { TEMPLATES } from '../templates';
 import { ApiError, OfflineError } from './api';
 import { onBeforeSignOut, refreshAuth, useAuthStore } from './authStore';
-import { openSaved, saveToAccount } from './projectsApi';
+import { openSaved, openSharedProject, saveToAccount } from './projectsApi';
 
 /**
  * - `idle`: nothing to say, such as for a new project not changed yet.
@@ -58,6 +59,9 @@ let starter = false;
 export const openedStarter = () => starter;
 let pushing = false;
 
+/** A project someone else shared is open: nothing of it is kept anywhere. */
+const viewing = () => !!useProjectStore.getState().viewing;
+
 const signedIn = () => useAuthStore.getState().status === 'signed-in';
 const openId = () => useProjectStore.getState().project.id;
 const setStatus = (projectId: string, status: SaveStatus, problem = '') => {
@@ -72,6 +76,7 @@ const keepHere = (project: Project) => saveLocal(project, baseVersion(project.id
 
 /** Marks the open project as changed, before autosave waits a moment to save it. */
 export function markChanged() {
+  if (viewing()) return;
   starter = false;
   const { status, problem } = useSaveStore.getState();
   if (status === 'conflict') return;
@@ -88,6 +93,7 @@ let beforeChange: { status: SaveStatus; problem: string } | null = null;
  */
 export function saveCurrent({ replace = false } = {}) {
   const project = useProjectStore.getState().project;
+  if (viewing()) return;
   if (project === lastSaved && !replace) {
     // Back to what was saved (a change, then undo): saved as it was before.
     // A save still being sent sets its own status when it's done.
@@ -190,6 +196,30 @@ export async function openFromAccount(id: string) {
   openInEditor(parseProject(saved.project), { accountVersion: saved.version });
 }
 
+/** Opens a project someone shared with you, to look at. */
+export async function openShared(id: string) {
+  const saved = await openSharedProject(id);
+  saveCurrent();
+  showShared(id, parseProject(saved.project), saved.owner);
+}
+
+function showShared(id: string, project: Project, owner: string) {
+  starter = false;
+  useProjectStore.getState().loadProject(project, { owner });
+  lastSaved = useProjectStore.getState().project;
+  setLastProject(id);
+  useSaveStore.setState({ status: 'idle', problem: '' });
+}
+
+/** Makes the shared project that's open into a project of your own. */
+export function makeOwnCopy() {
+  const project = useProjectStore.getState().project;
+  openInEditor({ ...structuredClone(project), id: newId(), name: `Copy of ${project.name || 'Untitled'}` });
+  pushToast('This copy is yours to change. Table rows and secrets weren’t copied.');
+}
+
+onViewOnlyChange(() => pushToast('You can only look at this project. Make a copy to change it.', 'error'));
+
 /** Opens the account's copy of the open project, dropping the changes made here. */
 export async function openNewestCopy() {
   const id = openId();
@@ -216,6 +246,7 @@ export function keepThisCopy() {
 /** Before the page closes: work that wasn't sent yet is kept in this browser. */
 export function saveBeforeClosing() {
   const project = useProjectStore.getState().project;
+  if (viewing()) return;
   if (!signedIn()) return project === lastSaved ? undefined : saveLocal(project);
   if (project !== lastSaved || useSaveStore.getState().status !== 'saved') keepHere(project);
 }
@@ -242,9 +273,15 @@ async function openLast() {
         useSaveStore.setState({ ready: true, status: 'saved' });
         return;
       } catch (err) {
-        // Gone, or another account's: start something new instead.
+        // Gone, or another account's: shared with this one, or else something new instead.
         if (!(err instanceof ApiError && (err.status === 404 || err.status === 403))) throw err;
         project = null;
+        const shared = await openSharedProject(id).catch(() => null);
+        if (shared) {
+          showShared(id, parseProject(shared.project), shared.owner);
+          useSaveStore.setState({ ready: true });
+          return;
+        }
       }
     }
   } catch (err) {
@@ -275,6 +312,13 @@ useAuthStore.subscribe((s, prev) => {
   refused.clear();
   versions.clear();
   useSaveStore.setState({ status: 'idle', problem: '' });
+  if (viewing()) {
+    // It was shared with the account that was signed in.
+    useProjectStore.getState().loadProject(TEMPLATES.find((t) => t.id === 'hello')!.create());
+    lastSaved = useProjectStore.getState().project;
+    starter = true;
+    return;
+  }
   if (s.status === 'signed-in') {
     // An untouched starter project isn't kept anywhere, so it isn't sent either.
     if (!starter) {
