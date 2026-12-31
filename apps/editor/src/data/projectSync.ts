@@ -17,6 +17,7 @@ import {
   setLastProject,
 } from '../model/persistence';
 import { newId } from '../model/factory';
+import { findElement } from '../model/tree';
 import { onViewOnlyChange, useProjectStore } from '../model/projectStore';
 import type { Project } from '../model/types';
 import { pushToast, useRuntimeStore } from '../runtime/runtimeStore';
@@ -282,11 +283,16 @@ const update = (id: string, patch: Partial<Together>) => {
 
 /** Loads a newer copy of the open project, staying on the same tab and screen. */
 function showCopy(project: Project, owner: string | null) {
-  const { tab, activeScreenId } = useProjectStore.getState();
+  const { tab, activeScreenId, selection } = useProjectStore.getState();
   useProjectStore.getState().loadProject(project, owner === null ? undefined : { owner });
   const s = useProjectStore.getState();
   s.setTab(tab);
   if (project.screens.some((x) => x.id === activeScreenId)) s.setActiveScreen(activeScreenId);
+  // What was selected stays selected, if it's all still there.
+  const screen = project.screens.find((x) => x.id === activeScreenId);
+  const there = (id: string) =>
+    selection?.kind === 'node' ? project.graph.nodes.some((n) => n.id === id) : !!screen && !!findElement(screen.root, id);
+  if (selection && (selection.ids ?? [selection.id]).every(there)) s.select(selection);
   lastSaved = useProjectStore.getState().project;
 }
 
