@@ -41,10 +41,21 @@ interface State {
   clipboard: Clip | null;
   /** The comments and groups selected on the graph; `selection` has the blocks. */
   selectedNotes: string[];
+  /** Set for a project someone else shared: it can be looked at, but not changed. */
+  viewing: Viewing | null;
 }
 
+export interface Viewing {
+  /** The owner's email. */
+  owner: string;
+}
+
+/** Told when a change is tried on a project that's only being looked at. */
+let viewOnlyListener = () => {};
+export const onViewOnlyChange = (fn: () => void) => void (viewOnlyListener = fn);
+
 interface Actions {
-  loadProject(project: Project): void;
+  loadProject(project: Project, viewing?: Viewing): void;
   setTab(tab: Tab): void;
   select(sel: Selection): void;
   selectNotes(ids: string[]): void;
@@ -150,6 +161,7 @@ function initialState(project: Project): State {
     lastEdit: null,
     clipboard: null,
     selectedNotes: [],
+    viewing: null,
   };
 }
 
@@ -177,6 +189,12 @@ export const useProjectStore = create<ProjectStore>()(
      */
     const mutate = (fn: (p: Project) => void, coalesce?: string) => {
       const before = get().project;
+      if (get().viewing) {
+        // A fresh copy, so anything showing the change (a dragged block) goes back.
+        set((s) => void (s.project = structuredClone(before)));
+        viewOnlyListener();
+        return;
+      }
       set((s) => {
         fn(s.project as Project);
         const now = Date.now();
@@ -254,7 +272,7 @@ export const useProjectStore = create<ProjectStore>()(
     return {
       ...initialState(makeProject()),
 
-      loadProject: (project) => set((s) => ({ ...initialState(project), clipboard: s.clipboard })),
+      loadProject: (project, viewing) => set((s) => ({ ...initialState(project), viewing: viewing ?? null, clipboard: s.clipboard })),
       setTab: (tab) => set((s) => void (s.tab = tab)),
       select: (sel) =>
         set((s) => {

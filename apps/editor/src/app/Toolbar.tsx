@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '../data/authStore';
-import { deleteSaved, keepVersion, listSaved, type SavedProjectMeta } from '../data/projectsApi';
-import { keepThisCopy, openFromAccount, openInEditor, openNewestCopy, useSaveStore } from '../data/projectSync';
+import { deleteSaved, keepVersion, listSaved, listShared, type SavedProjectMeta, type SharedProjectMeta } from '../data/projectsApi';
+import { keepThisCopy, makeOwnCopy, openFromAccount, openInEditor, openNewestCopy, openShared, useSaveStore } from '../data/projectSync';
 import {
   deleteProject,
   downloadProject,
@@ -21,6 +21,7 @@ import { closeDescribe, openDescribe, useDescribeStore } from './describeStore';
 import { ProjectGallery } from './ProjectGallery';
 import { PublishMenu } from './PublishMenu';
 import { ServerMenu } from './ServerMenu';
+import { ShareDialog } from './ShareDialog';
 import { VersionHistory } from './VersionHistory';
 import type { Project } from '../model/types';
 import { focusBlock } from '../logic/focus';
@@ -72,10 +73,13 @@ interface ProjectsMenuProps {
   onDescribe(mode: 'new' | 'change'): void;
   onHistory(): void;
   onGallery(): void;
+  onShare(): void;
 }
 
-function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery }: ProjectsMenuProps) {
+function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery, onShare }: ProjectsMenuProps) {
   const current = useProjectStore((s) => s.project.id);
+  const viewing = useProjectStore((s) => s.viewing);
+  const [shared, setShared] = useState<{ projects: SharedProjectMeta[]; needsConfirm: boolean }>({ projects: [], needsConfirm: false });
   const signedIn = useAuthStore((s) => s.status === 'signed-in');
   const [local, setLocal] = useState(listProjects);
   const [account, setAccount] = useState<SavedProjectMeta[] | null>(null);
@@ -84,6 +88,8 @@ function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery }: ProjectsMen
   useEffect(() => {
     if (!signedIn) return;
     listSaved().then(setAccount, (err: Error) => setAccountProblem(err.message));
+    // A problem reaching the server already shows for your own projects.
+    listShared().then(setShared, () => {});
   }, [signedIn]);
 
   const openLocal = (p: ProjectMeta) => {
@@ -122,6 +128,20 @@ function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery }: ProjectsMen
         <span className="hint">See them with pictures, and search by name.</span>
       </button>
       <div className="menu-title">This app</div>
+      {!viewing && signedIn && (
+        <button
+          className="menu-item"
+          onClick={() => {
+            onShare();
+            onClose();
+          }}
+        >
+          <b>👥 Share</b>
+          <span className="hint">Invite people by email to look at this app.</span>
+        </button>
+      )}
+      {!viewing && (
+        <>
       <button
         className="menu-item"
         onClick={() => {
@@ -142,6 +162,8 @@ function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery }: ProjectsMen
         <b>🕘 Version history</b>
         <span className="hint">Go back to how this app was earlier.</span>
       </button>
+        </>
+      )}
       <button
         className="menu-item"
         onClick={() => {
@@ -218,6 +240,23 @@ function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery }: ProjectsMen
               />
             ))
           )}
+          {(shared.projects.length > 0 || shared.needsConfirm) && <div className="menu-title">Shared with you</div>}
+          {shared.needsConfirm && <p className="hint menu-note">Confirm your email address (👤) to see what was shared with you.</p>}
+          {shared.projects.map((p) => (
+            <div key={p.id} className={`menu-item project ${p.id === current ? 'current' : ''}`}>
+              <button
+                className="link"
+                onClick={() => {
+                  stopApp();
+                  openShared(p.id).catch((err) => showError(p.name, err));
+                  onClose();
+                }}
+              >
+                {p.name || 'Untitled'}
+                <span className="hint">From {p.owner}</span>
+              </button>
+            </div>
+          ))}
           {account !== null && browserOnly.length > 0 && (
             <>
               <div className="menu-title">In this browser only</div>
@@ -304,6 +343,8 @@ export function Toolbar() {
   const describing = useDescribeStore((s) => s.request);
   const [history, setHistory] = useState(false);
   const [gallery, setGallery] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const viewing = useProjectStore((s) => s.viewing);
   const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const barRef = useFitToolbar();
@@ -346,7 +387,7 @@ export function Toolbar() {
         <button className="btn" onClick={() => setMenu(!menu)} aria-expanded={menu}>
           📁 <span className="tool-label">Projects</span> ▾
         </button>
-        {menu && <ProjectsMenu onClose={() => setMenu(false)} onDescribe={openDescribe} onHistory={() => setHistory(true)} onGallery={() => setGallery(true)} />}
+        {menu && <ProjectsMenu onClose={() => setMenu(false)} onDescribe={openDescribe} onHistory={() => setHistory(true)} onGallery={() => setGallery(true)} onShare={() => setSharing(true)} />}
       </div>
       {describing && (
         <DescribeApp
@@ -362,10 +403,20 @@ export function Toolbar() {
           onClose={closeDescribe}
         />
       )}
+      {sharing && <ShareDialog onClose={() => setSharing(false)} />}
       {history && <VersionHistory onClose={() => setHistory(false)} />}
       {gallery && <ProjectGallery onClose={() => setGallery(false)} onOpen={openProject} onError={showError} />}
       <input className="project-name" value={name} onChange={(e) => renameProject(e.target.value)} aria-label="Project name" />
-      <SaveIndicator />
+      {viewing ? (
+        <span className="view-only" role="status" title={`Shared by ${viewing.owner}. You can look, but not change it.`}>
+          👁 <span className="tool-label">View only</span>
+          <button className="btn small" onClick={makeOwnCopy}>
+            Make a copy
+          </button>
+        </span>
+      ) : (
+        <SaveIndicator />
+      )}
 
       <div className="tabs">
         <button className={`tab ${tab === 'design' ? 'active' : ''}`} onClick={() => setTab('design')}>
@@ -420,8 +471,12 @@ export function Toolbar() {
           }
         }}
       />
-      <ServerMenu />
-      <PublishMenu />
+      {!viewing && (
+        <>
+          <ServerMenu />
+          <PublishMenu />
+        </>
+      )}
       {running ? (
         <button className="btn stop" onClick={stopApp}>
           ■ Stop

@@ -60,6 +60,35 @@ export function keepVersion(project: Project, label: string) {
   return call<VersionMeta>(`${url(project.id)}/versions`, { method: 'POST', body: JSON.stringify({ project, label }) }, PROJECTS_OFFLINE);
 }
 
+export interface SharedProjectMeta {
+  id: string;
+  name: string;
+  updatedAt: number;
+  /** The owner's email. */
+  owner: string;
+}
+
+/** Projects others have shared with you. `needsConfirm` says some wait for your address to be confirmed. */
+export function listShared() {
+  return call<{ projects: SharedProjectMeta[]; needsConfirm: boolean }>('/api/shared', {}, PROJECTS_OFFLINE);
+}
+
+export function openSharedProject(id: string) {
+  return call<{ project: Project; owner: string }>(`/api/shared/${encodeURIComponent(id)}`, {}, PROJECTS_OFFLINE);
+}
+
+export function listShares(id: string) {
+  return call<{ shares: string[] }>(`${url(id)}/shares`, {}, PROJECTS_OFFLINE);
+}
+
+export function share(id: string, email: string) {
+  return call<{ shares: string[]; message?: string }>(`${url(id)}/shares`, { method: 'POST', body: JSON.stringify({ email }) }, PROJECTS_OFFLINE);
+}
+
+export function removeShare(id: string, email: string) {
+  return call<{ shares: string[] }>(`${url(id)}/shares/${encodeURIComponent(email)}`, { method: 'DELETE' }, PROJECTS_OFFLINE);
+}
+
 export function deleteSaved(id: string) {
   return call<{ ok: true }>(url(id), { method: 'DELETE' }, PROJECTS_OFFLINE);
 }

@@ -3096,3 +3096,25 @@ a.icon-btn {
     padding: 12px;
   }
 }
+
+/* Sharing (PL-4). */
+.view-only {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.share-dialog form .field-input {
+  margin: 4px 0 8px;
+}
+.share-list {
+  list-style: none;
+  padding: 0;
+}
+.share-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}

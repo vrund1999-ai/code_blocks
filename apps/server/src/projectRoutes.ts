@@ -14,6 +14,7 @@ import { bodyLimit } from 'hono/body-limit';
 import type { AuthEnv } from './authRoutes';
 import type { SqliteProjects } from './projects';
 import type { SqlitePublications } from './publications';
+import type { SqliteShares } from './shares';
 import type { Workflows } from './workflows';
 
 /** The biggest project accepted. */
@@ -52,7 +53,7 @@ function parseSave(body: unknown, projectId: string): { project: ReturnType<type
   return typeof parsed === 'string' ? parsed : { project: parsed, base };
 }
 
-export function projectRoutes(projects: SqliteProjects, workflows: Workflows, publications?: SqlitePublications) {
+export function projectRoutes(projects: SqliteProjects, workflows: Workflows, publications?: SqlitePublications, shares?: SqliteShares) {
   const app = new Hono<AuthEnv>();
 
   app.get('/', (c) => c.json({ projects: projects.list(c.get('user')!.id) }));
@@ -110,6 +111,7 @@ export function projectRoutes(projects: SqliteProjects, workflows: Workflows, pu
     const id = c.req.param('projectId');
     workflows.undeploy(id);
     publications?.unpublish(id);
+    shares?.removeProject(id);
     return projects.remove(id) ? c.json({ ok: true }) : c.json(problem(NOT_SAVED), 404);
   });
 

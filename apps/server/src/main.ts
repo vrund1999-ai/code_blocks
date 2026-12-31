@@ -38,6 +38,7 @@ import { allowPrivateAddresses } from './http';
 import { DEFAULT_LIMITS } from './limits';
 import { LogMailer, smtpFromEnv, SmtpMailer } from './mailer';
 import { ProjectMail } from './projectMail';
+import { SqliteShares } from './shares';
 import { SqliteProjects } from './projects';
 import { SqlitePublications } from './publications';
 import { SqliteRowStore } from './rows';
@@ -88,7 +89,7 @@ const generateUsage = new GenerateUsage(db, {
   total: cap(env.GENERATE_TOTAL_DAILY_LIMIT, DEFAULT_CAPS.total),
 });
 
-const api = createApp({ generate, generateChanges, generateUsage, rows, store, secrets, workflows, users, projects, publications, limits, limitsDb: db, trustProxy, mailer, publicUrl, projectMail });
+const api = createApp({ generate, generateChanges, generateUsage, rows, store, secrets, workflows, users, projects, publications, limits, limitsDb: db, trustProxy, mailer, publicUrl, projectMail, shares: new SqliteShares(db) });
 const app = staticDir ? createSite(api, staticDir) : api;
 
 serve({ fetch: app.fetch, port, hostname }, (info) => {
