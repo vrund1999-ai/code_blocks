@@ -85,6 +85,7 @@ test('someone invited to edit takes turns with the owner', async ({ appNoBoot: a
   test.slow(); // Two people, each in a browser.
   const b = build('Team app');
   b.element('button', 'Hello', { label: 'Say hello' });
+  b.table('Guests', { Name: 'text' });
   await seed(b.project);
   await app.page.clock.install();
   await app.goto();
@@ -104,6 +105,7 @@ test('someone invited to edit takes turns with the owner', async ({ appNoBoot: a
   const dialog = app.page.getByRole('dialog', { name: '👥 Share this project' });
   await dialog.getByLabel('Their email').fill(friend);
   await dialog.getByLabel('They').selectOption('can edit');
+  await expect(dialog).toContainText('Invite only people you trust to edit');
   await dialog.getByRole('button', { name: 'Invite' }).click();
   await expect(dialog.getByRole('list', { name: 'Invited' })).toContainText(`${friend} can edit`);
   await dialog.getByRole('button', { name: 'Close' }).click();
@@ -134,6 +136,8 @@ test('someone invited to edit takes turns with the owner', async ({ appNoBoot: a
   await page.getByRole('button', { name: 'Start editing' }).click();
   await expect(page.getByRole('button', { name: 'Done editing' })).toBeVisible();
   await rename(page, theirName, 'Edited by a friend');
+  await page.getByRole('button', { name: /Data/ }).click();
+  await expect(page.locator('.visitor-access select')).toBeDisabled();
 
   // Meanwhile the owner can only look.
   await app.page.reload();

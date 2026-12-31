@@ -54,6 +54,11 @@ export function ShareDialog({ onClose }: { onClose(): void }) {
           <option value="view">can look</option>
           <option value="edit">can edit</option>
         </select>
+        {role === 'edit' && (
+          <p className="hint">
+            Invite only people you trust to edit: the blocks they add can use your secrets and rows once you deploy or publish.
+          </p>
+        )}
         <button type="submit" className="btn run" disabled={busy || !email.trim()}>
           Invite
         </button>

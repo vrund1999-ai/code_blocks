@@ -3,7 +3,7 @@ import { createApp } from './app';
 import { openDatabase } from './db';
 import { DEFAULT_LIMITS } from './limits';
 import { MemoryMailer } from './mailer';
-import { beingEdited, CONFIRM_TO_SHARE, NOT_EDITING, NOT_SHARED, ONLY_TO_LOOK, OWNER_DELETES_TABLES, SAVE_TO_SHARE, SHARE_WITH_YOURSELF, TOO_MANY_INVITES } from './shareRoutes';
+import { beingEdited, CONFIRM_TO_SHARE, NOT_EDITING, NOT_SHARED, ONLY_TO_LOOK, OWNER_DELETES_TABLES, OWNER_SETS_VISITORS, SAVE_TO_SHARE, SHARE_WITH_YOURSELF, TOO_MANY_INVITES } from './shareRoutes';
 import { signedIn } from './testAuth';
 import { SqliteUsers } from './users';
 
@@ -175,6 +175,17 @@ describe('editing a shared project', () => {
     expect(await errorOf(await save(bo, version, { tables: [] }))).toBe(OWNER_DELETES_TABLES);
     expect((await save(bo, 'any')).status).toBe(400);
     expect((await save(bo, version - 1)).status).toBe(409);
+  });
+
+  it('leaves what visitors may do with a table to the owner', async () => {
+    const { bo, save } = await shared();
+    const version = await versionOf(await bo('/api/shared/p1/lock', send('POST')));
+    const changed = await save(bo, version, { tables: [{ ...table, visitors: 'read-add' }] });
+    expect(await errorOf(changed)).toBe(OWNER_SETS_VISITORS);
+    const added = await save(bo, version, { tables: [table, { id: 't2', name: 'Open', columns: [], visitors: 'add' }] });
+    expect(await errorOf(added)).toBe(OWNER_SETS_VISITORS);
+    // A new table as they usually are is fine.
+    expect((await save(bo, version, { tables: [table, { id: 't2', name: 'More', columns: [] }] })).status).toBe(200);
   });
 
   it('stops when they may only look, or are removed', async () => {
