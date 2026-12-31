@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '../data/authStore';
 import { deleteSaved, keepVersion, listSaved, listShared, type SavedProjectMeta, type SharedProjectMeta } from '../data/projectsApi';
-import { keepThisCopy, makeOwnCopy, openFromAccount, openInEditor, openNewestCopy, openShared, useSaveStore } from '../data/projectSync';
+import {
+  keepThisCopy,
+  makeOwnCopy,
+  openFromAccount,
+  openInEditor,
+  openNewestCopy,
+  openShared,
+  startEditing,
+  stopEditing,
+  takeOver,
+  useSaveStore,
+  watchOwn,
+} from '../data/projectSync';
+import { useTogether } from '../data/together';
 import {
   deleteProject,
   downloadProject,
@@ -78,7 +91,10 @@ interface ProjectsMenuProps {
 
 function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery, onShare }: ProjectsMenuProps) {
   const current = useProjectStore((s) => s.project.id);
+  // Someone else's, or yours while another person is editing it.
   const viewing = useProjectStore((s) => s.viewing);
+  const theirs = useTogether((s) => !!s.together && s.together.id === current && s.together.role !== 'owner');
+  const locked = !!viewing || theirs;
   const [shared, setShared] = useState<{ projects: SharedProjectMeta[]; needsConfirm: boolean }>({ projects: [], needsConfirm: false });
   const signedIn = useAuthStore((s) => s.status === 'signed-in');
   const [local, setLocal] = useState(listProjects);
@@ -128,7 +144,7 @@ function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery, onShare }: Pr
         <span className="hint">See them with pictures, and search by name.</span>
       </button>
       <div className="menu-title">This app</div>
-      {!viewing && signedIn && (
+      {!theirs && signedIn && (
         <button
           className="menu-item"
           onClick={() => {
@@ -137,10 +153,10 @@ function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery, onShare }: Pr
           }}
         >
           <b>👥 Share</b>
-          <span className="hint">Invite people by email to look at this app.</span>
+          <span className="hint">Invite people by email to look at this app, or to edit it.</span>
         </button>
       )}
-      {!viewing && (
+      {!locked && (
         <>
       <button
         className="menu-item"
@@ -253,7 +269,9 @@ function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery, onShare }: Pr
                 }}
               >
                 {p.name || 'Untitled'}
-                <span className="hint">From {p.owner}</span>
+                <span className="hint">
+                  From {p.owner}, {p.role === 'edit' ? 'to edit' : 'to look at'}
+                </span>
               </button>
             </div>
           ))}
@@ -273,6 +291,56 @@ function ProjectsMenu({ onClose, onDescribe, onHistory, onGallery, onShare }: Pr
         </>
       )}
     </div>
+  );
+}
+
+/** For a project others are working on: whose turn it is, and what you can do about it. */
+function TogetherStatus() {
+  const id = useProjectStore((s) => s.project.id);
+  const viewing = useProjectStore((s) => s.viewing);
+  const found = useTogether((s) => s.together);
+  const t = found?.id === id ? found : null;
+  const [busy, setBusy] = useState(false);
+  const act = (fn: () => Promise<unknown>) => () => {
+    setBusy(true);
+    fn()
+      .catch((err: Error) => pushToast(err.message, 'error', 6000))
+      .finally(() => setBusy(false));
+  };
+
+  if (t?.editing) {
+    return (
+      <span className="view-only">
+        <SaveIndicator />
+        <button className="btn small" disabled={busy} onClick={act(stopEditing)} title={`Hand it back to ${t.owner}`}>
+          Done editing
+        </button>
+      </span>
+    );
+  }
+  if (!viewing) return <SaveIndicator />;
+  const mine = t?.role === 'owner';
+  const words = t?.holder ? `${t.holder} is editing` : 'View only';
+  return (
+    <span className="view-only" role="status" title={mine ? words : `Shared by ${viewing.owner}. ${words}.`}>
+      👁 <span className={t?.holder ? 'holder' : 'tool-label'}>{words}</span>
+      {mine ? (
+        <button className="btn small" disabled={busy} onClick={act(takeOver)}>
+          Take over
+        </button>
+      ) : (
+        <>
+          {t?.role === 'edit' && !t.holder && (
+            <button className="btn small" disabled={busy} onClick={act(startEditing)}>
+              Start editing
+            </button>
+          )}
+          <button className="btn small" onClick={makeOwnCopy}>
+            Make a copy
+          </button>
+        </>
+      )}
+    </span>
   );
 }
 
@@ -345,6 +413,8 @@ export function Toolbar() {
   const [gallery, setGallery] = useState(false);
   const [sharing, setSharing] = useState(false);
   const viewing = useProjectStore((s) => s.viewing);
+  const projectId = useProjectStore((s) => s.project.id);
+  const theirs = useTogether((s) => !!s.together && s.together.id === projectId && s.together.role !== 'owner');
   const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const barRef = useFitToolbar();
@@ -403,20 +473,18 @@ export function Toolbar() {
           onClose={closeDescribe}
         />
       )}
-      {sharing && <ShareDialog onClose={() => setSharing(false)} />}
+      {sharing && (
+        <ShareDialog
+          onClose={() => {
+            setSharing(false);
+            void watchOwn(useProjectStore.getState().project.id);
+          }}
+        />
+      )}
       {history && <VersionHistory onClose={() => setHistory(false)} />}
       {gallery && <ProjectGallery onClose={() => setGallery(false)} onOpen={openProject} onError={showError} />}
       <input className="project-name" value={name} onChange={(e) => renameProject(e.target.value)} aria-label="Project name" />
-      {viewing ? (
-        <span className="view-only" role="status" title={`Shared by ${viewing.owner}. You can look, but not change it.`}>
-          👁 <span className="tool-label">View only</span>
-          <button className="btn small" onClick={makeOwnCopy}>
-            Make a copy
-          </button>
-        </span>
-      ) : (
-        <SaveIndicator />
-      )}
+      <TogetherStatus />
 
       <div className="tabs">
         <button className={`tab ${tab === 'design' ? 'active' : ''}`} onClick={() => setTab('design')}>
@@ -471,7 +539,7 @@ export function Toolbar() {
           }
         }}
       />
-      {!viewing && (
+      {!viewing && !theirs && (
         <>
           <ServerMenu />
           <PublishMenu />

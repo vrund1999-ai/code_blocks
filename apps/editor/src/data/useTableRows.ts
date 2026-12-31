@@ -5,6 +5,7 @@ import type { CellValue } from '@code-blocks/engine/tables';
 import { useProjectStore } from '../model/projectStore';
 import { pushToast } from '../runtime/runtimeStore';
 import { useAuthStore } from './authStore';
+import { useTogether } from './together';
 import { addRow, deleteRow, listRows, OfflineError, updateRow, type Row } from './rowsApi';
 
 /** `signed-out`: rows are kept on the server, which needs an account. */
@@ -37,10 +38,12 @@ export function useTableRows(projectId: string, tableId: string): TableRows {
   };
 
   const auth = useAuthStore((s) => s.status);
-  const viewing = useProjectStore((s) => !!s.viewing);
+  const theirs = useTogether((s) => s.together?.id === projectId && s.together.role !== 'owner');
+  // Also yours while someone else is editing: your rows are still there to see.
+  const viewing = useProjectStore((s) => !!s.viewing && s.viewing.owner !== useAuthStore.getState().user?.email);
   const reload = useCallback(() => {
     const ticket = ++current.current;
-    if (viewing) {
+    if (viewing || theirs) {
       setStatus('failed');
       setMessage('The rows belong to the project’s owner, and aren’t shared.');
       return;
@@ -61,7 +64,7 @@ export function useTableRows(projectId: string, tableId: string): TableRows {
       },
       (err) => ticket === current.current && fail(err),
     );
-  }, [projectId, tableId, auth, viewing]);
+  }, [projectId, tableId, auth, viewing, theirs]);
 
   useEffect(() => {
     reload();

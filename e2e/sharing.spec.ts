@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { allowFailedRequestErrors } from './support/api';
 import { expect, test, TEST_PASSWORD } from './support/fixtures';
@@ -7,6 +8,7 @@ import { build } from './support/projects';
 test.use({ signedIn: true });
 
 test('a shared project can be looked at and copied, but not changed', async ({ appNoBoot: app, seed, account, browser, baseURL, consoleErrors }) => {
+  test.slow(); // Two people, each in a browser.
   const b = build('Shop window');
   const hello = b.element('button', 'Hello', { label: 'Say hello' });
   const click = b.node('event.click', { element: hello.id });
@@ -39,7 +41,7 @@ test('a shared project can be looked at and copied, but not changed', async ({ a
   await page.request.post('/api/auth/confirm', { data: { token } });
   await page.goto('/');
   await page.getByRole('button', { name: /Projects/ }).click();
-  await page.getByRole('button', { name: `Shop window From ${account!.email}` }).click();
+  await page.getByRole('button', { name: `Shop window From ${account!.email}, to look at` }).click();
   const name = page.getByLabel('Project name');
   await expect(name).toHaveValue('Shop window');
   await expect(page.getByRole('status').filter({ hasText: 'View only' })).toBeVisible();
@@ -72,6 +74,105 @@ test('a shared project can be looked at and copied, but not changed', async ({ a
   await page.getByRole('button', { name: /Projects/ }).click();
   await expect(page.getByText('On your account')).toBeVisible();
   await expect(page.getByText('Shared with you')).toHaveCount(0);
+  await context.close();
+  allowFailedRequestErrors(consoleErrors);
+});
+
+test('someone invited to edit takes turns with the owner', async ({ appNoBoot: app, seed, account, browser, baseURL, consoleErrors }) => {
+  test.slow(); // Two people, each in a browser.
+  const b = build('Team app');
+  b.element('button', 'Hello', { label: 'Say hello' });
+  await seed(b.project);
+  await app.page.clock.install();
+  await app.goto();
+  await expect(app.page.getByRole('status').filter({ hasText: 'Saved to your account' })).toBeVisible();
+
+  const tokenFor = async (email: string) => new URL(linkIn(await lastEmail(email))).hash.replace('#confirm=', '');
+  await app.page.request.post('/api/auth/confirm', { data: { token: await tokenFor(account!.email) } });
+  const friend = `editor-${randomUUID()}@example.test`;
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await page.request.post('/api/auth/signup', { data: { email: friend, password: TEST_PASSWORD } });
+  await page.request.post('/api/auth/confirm', { data: { token: await tokenFor(friend) } });
+
+  await app.page.reload();
+  await app.page.getByRole('button', { name: /Projects/ }).click();
+  await app.page.getByRole('button', { name: /👥 Share/ }).click();
+  const dialog = app.page.getByRole('dialog', { name: '👥 Share this project' });
+  await dialog.getByLabel('Their email').fill(friend);
+  await dialog.getByLabel('They').selectOption('can edit');
+  await dialog.getByRole('button', { name: 'Invite' }).click();
+  await expect(dialog.getByRole('list', { name: 'Invited' })).toContainText(`${friend} can edit`);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  /** Renames the project, and waits for the server to have it. */
+  const rename = async (on: Page, input: Locator, to: string) => {
+    const saved = on.waitForResponse((r) => r.request().method() === 'PUT' && r.ok() && !!r.request().postData()?.includes(to));
+    await input.fill(to);
+    await saved;
+  };
+
+  /** Takes the project back for the owner, or gives up the owner's turn, as the editor would. */
+  const endTurn = async () => {
+    const res = await app.page.request.delete(`/api/projects/${b.project.id}/lock`, { headers: { 'Content-Type': 'application/json' } });
+    expect(res.ok(), await res.text()).toBe(true);
+  };
+
+  // The friend sees it read-only until they take a turn.
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).click();
+  await page.getByRole('button', { name: `Team app From ${account!.email}, to edit` }).click();
+  const theirName = page.getByLabel('Project name');
+  await expect(page.getByRole('button', { name: 'Start editing' })).toBeVisible();
+  await theirName.fill('Too soon');
+  await expect(theirName).toHaveValue('Team app');
+  await expect(page.getByText('Press “Start editing” to change this project.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Start editing' }).click();
+  await expect(page.getByRole('button', { name: 'Done editing' })).toBeVisible();
+  await rename(page, theirName, 'Edited by a friend');
+
+  // Meanwhile the owner can only look.
+  await app.page.reload();
+  const name = app.page.getByLabel('Project name');
+  await expect(name).toHaveValue('Edited by a friend');
+  await expect(app.page.getByRole('status').filter({ hasText: `${friend} is editing` })).toBeVisible();
+  await name.fill('Mine');
+  await expect(name).toHaveValue('Edited by a friend');
+
+  // Handed back, the owner gets the newest copy and can change it again.
+  await theirName.fill('Finished by a friend');
+  const handedBack = page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith('/lock'));
+  await page.getByRole('button', { name: 'Done editing' }).click();
+  await handedBack;
+  await expect(page.getByRole('button', { name: 'Start editing' })).toBeVisible();
+  await app.page.clock.runFor(15_000);
+  await expect(name).toHaveValue('Finished by a friend');
+  await rename(app.page, name, 'Back with me');
+
+  // Having just saved, the owner has it for a couple of minutes.
+  await page.getByRole('button', { name: 'Start editing' }).click();
+  await expect(page.getByText(`${account!.email} is editing this project.`).first()).toBeVisible();
+  await endTurn();
+
+  // The owner can take a turn back.
+  await page.getByRole('button', { name: 'Start editing' }).click();
+  await expect(theirName).toHaveValue('Back with me');
+  await app.page.clock.runFor(15_000);
+  await app.page.getByRole('button', { name: 'Take over' }).click();
+  await expect(name).toBeEditable();
+  await theirName.fill('Too late');
+  await expect(page.getByText('Changes not saved yet can be kept with “Make a copy”.').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Make a copy' })).toBeVisible();
+
+  // A turn left alone ends by itself.
+  await endTurn();
+  await page.reload();
+  await page.getByRole('button', { name: 'Start editing' }).click();
+  await expect(page.getByRole('button', { name: 'Done editing' })).toBeVisible();
+  await page.clock.fastForward('11:00');
+  await expect(page.getByText('your turn to edit ended.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start editing' })).toBeVisible();
   await context.close();
   allowFailedRequestErrors(consoleErrors);
 });

@@ -23,7 +23,18 @@ import { pushToast } from '../runtime/runtimeStore';
 import { TEMPLATES } from '../templates';
 import { ApiError, OfflineError } from './api';
 import { onBeforeSignOut, refreshAuth, useAuthStore } from './authStore';
-import { openSaved, openSharedProject, saveToAccount } from './projectsApi';
+import {
+  lockShared,
+  openSaved,
+  openSharedProject,
+  ownLock,
+  saveShared,
+  saveToAccount,
+  takeOverLock,
+  unlockShared,
+  type ShareRole,
+} from './projectsApi';
+import { CHECK_MS, IDLE_MS, useTogether, type Together } from './together';
 
 /**
  * - `idle`: nothing to say, such as for a new project not changed yet.
@@ -62,6 +73,12 @@ let pushing = false;
 /** A project someone else shared is open: nothing of it is kept anywhere. */
 const viewing = () => !!useProjectStore.getState().viewing;
 
+/** What's known about sharing the project `id`, if it's the shared one. */
+const together = (id = openId()) => {
+  const t = useTogether.getState().together;
+  return t?.id === id ? t : null;
+};
+
 const signedIn = () => useAuthStore.getState().status === 'signed-in';
 const openId = () => useProjectStore.getState().project.id;
 const setStatus = (projectId: string, status: SaveStatus, problem = '') => {
@@ -77,6 +94,7 @@ const keepHere = (project: Project) => saveLocal(project, baseVersion(project.id
 /** Marks the open project as changed, before autosave waits a moment to save it. */
 export function markChanged() {
   if (viewing()) return;
+  lastChange = Date.now();
   starter = false;
   const { status, problem } = useSaveStore.getState();
   if (status === 'conflict') return;
@@ -94,6 +112,15 @@ let beforeChange: { status: SaveStatus; problem: string } | null = null;
 export function saveCurrent({ replace = false } = {}) {
   const project = useProjectStore.getState().project;
   if (viewing()) return;
+  const shared = together(project.id);
+  if (shared && shared.role !== 'owner') {
+    // Someone else's: saved to them, during your turn, and nowhere else.
+    if (shared.editing && project !== lastSaved) {
+      lastSaved = project;
+      sendShared(project);
+    }
+    return;
+  }
   if (project === lastSaved && !replace) {
     // Back to what was saved (a change, then undo): saved as it was before.
     // A save still being sent sets its own status when it's done.
@@ -140,6 +167,13 @@ async function push() {
 }
 
 async function failed(project: Project, err: unknown) {
+  if (err instanceof ApiError && err.status === 423) {
+    // Someone it's shared with is editing it now. Saved here until they're done.
+    keepHere(project);
+    queued = null;
+    if (openId() === project.id) setHeld(project.id, await holderOf(project.id));
+    return setStatus(project.id, 'refused', err.message);
+  }
   if (err instanceof ApiError && err.status === 409) {
     // Already saved, such as by a save that finished as the page was closed.
     try {
@@ -172,6 +206,7 @@ async function failed(project: Project, err: unknown) {
  */
 export function openInEditor(project: Project, { accountVersion, replace = false }: { accountVersion?: number; replace?: boolean } = {}) {
   saveCurrent();
+  leaveShared();
   starter = false;
   useProjectStore.getState().loadProject(project);
   useSaveStore.setState({ status: 'idle', problem: '' });
@@ -194,21 +229,198 @@ export async function openFromAccount(id: string) {
   if (local) return openInEditor(local);
   const saved = await openSaved(id);
   openInEditor(parseProject(saved.project), { accountVersion: saved.version });
+  if (saved.editors) void watchOwn(id);
 }
 
 /** Opens a project someone shared with you, to look at. */
 export async function openShared(id: string) {
   const saved = await openSharedProject(id);
   saveCurrent();
-  showShared(id, parseProject(saved.project), saved.owner);
+  showShared(id, saved);
 }
 
-function showShared(id: string, project: Project, owner: string) {
+function showShared(id: string, saved: { project: Project; owner: string; role: ShareRole; holder: string | null }) {
+  leaveShared();
   starter = false;
-  useProjectStore.getState().loadProject(project, { owner });
+  useProjectStore.getState().loadProject(parseProject(saved.project), { owner: saved.owner });
   lastSaved = useProjectStore.getState().project;
   setLastProject(id);
   useSaveStore.setState({ status: 'idle', problem: '' });
+  follow({ id, role: saved.role, owner: saved.owner, editing: false, holder: saved.holder });
+}
+
+// Editing together: one person at a time (PL-4).
+
+let checking: ReturnType<typeof setInterval> | undefined;
+let lastChange = 0;
+/** Saves to someone else's project go one after another, and its turn ends after them. */
+let sharedSaves: Promise<void> = Promise.resolve();
+
+function follow(t: Together) {
+  clearInterval(checking);
+  useTogether.setState({ together: t });
+  checking = setInterval(() => void check(), CHECK_MS);
+}
+
+/** Forgets about the shared project that was open, ending your turn on it. */
+function leaveShared() {
+  const t = useTogether.getState().together;
+  clearInterval(checking);
+  if (!t) return;
+  useTogether.setState({ together: null });
+  if (t.editing) sharedSaves = sharedSaves.then(() => unlockShared(t.id).then(() => {}, () => {}));
+}
+
+const update = (id: string, patch: Partial<Together>) => {
+  const t = together(id);
+  if (t) useTogether.setState({ together: { ...t, ...patch } });
+};
+
+/** Loads a newer copy of the open project, staying on the same tab and screen. */
+function showCopy(project: Project, owner: string | null) {
+  const { tab, activeScreenId } = useProjectStore.getState();
+  useProjectStore.getState().loadProject(project, owner === null ? undefined : { owner });
+  const s = useProjectStore.getState();
+  s.setTab(tab);
+  if (project.screens.some((x) => x.id === activeScreenId)) s.setActiveScreen(activeScreenId);
+  lastSaved = useProjectStore.getState().project;
+}
+
+/** Your turn to edit a project shared with you, starting from its newest copy. */
+export async function startEditing() {
+  const t = together();
+  if (!t) return;
+  const turn = await lockShared(t.id);
+  if (!together(t.id)) return void unlockShared(t.id).catch(() => {});
+  update(t.id, { editing: true, holder: null });
+  versions.set(t.id, turn.version);
+  showCopy(parseProject(turn.project), null);
+  lastChange = Date.now();
+  useSaveStore.setState({ status: 'saved', problem: '' });
+}
+
+/** Saves what's left and hands the project back. */
+export async function stopEditing() {
+  const t = together();
+  if (!t?.editing) return;
+  saveCurrent();
+  update(t.id, { editing: false });
+  useProjectStore.getState().setViewing({ owner: t.owner });
+  useSaveStore.setState({ status: 'idle', problem: '' });
+  sharedSaves = sharedSaves.then(() => unlockShared(t.id).then(() => {}, () => {}));
+  await sharedSaves;
+}
+
+/** The turn ended without being handed back: taken over, or no longer invited. */
+function lostTurn(t: Together, why: string) {
+  update(t.id, { editing: false });
+  useProjectStore.getState().setViewing({ owner: t.owner });
+  useSaveStore.setState({ status: 'idle', problem: '' });
+  pushToast(`${why} Changes not saved yet can be kept with “Make a copy”.`, 'error', 8000);
+}
+
+function sendShared(project: Project) {
+  const { id } = project;
+  setStatus(id, 'saving');
+  sharedSaves = sharedSaves.then(async () => {
+    try {
+      const { version } = await saveShared(project, versions.get(id)!);
+      versions.set(id, version);
+      if (together(id)?.editing && lastSaved === project) setStatus(id, 'saved');
+    } catch (err) {
+      const t = together(id);
+      if (!t?.editing) return;
+      if (err instanceof ApiError && (err.status === 423 || err.status === 404)) return lostTurn(t, err.message);
+      // Sent again at the next check.
+      if (err instanceof OfflineError) lastSaved = null;
+      setStatus(id, err instanceof OfflineError ? 'offline' : 'refused', (err as Error).message);
+    }
+  });
+}
+
+/** Watches your own open project, when others may edit it. */
+export async function watchOwn(id: string) {
+  if (!signedIn()) return;
+  const found = await ownLock(id).catch(() => null);
+  if (!found || openId() !== id || (together(id) && together(id)!.role !== 'owner')) return;
+  if (!found.editors && !found.holder) {
+    if (together(id)) leaveShared();
+    return setHeld(id, null);
+  }
+  if (!together(id)) follow({ id, role: 'owner', owner: useAuthStore.getState().user!.email, editing: false, holder: null });
+  setHeld(id, found.holder);
+}
+
+const holderOf = async (id: string) => (await ownLock(id).catch(() => null))?.holder ?? null;
+
+/** Your project becomes read-only while someone else is editing it, and catches up when they're done. */
+function setHeld(id: string, holder: string | null) {
+  if (openId() !== id) return;
+  const t = together(id);
+  const before = t?.holder ?? null;
+  if (!t && holder) follow({ id, role: 'owner', owner: useAuthStore.getState().user!.email, editing: false, holder });
+  else update(id, { holder });
+  if (holder === before) return;
+  if (holder) {
+    saveCurrent();
+    useProjectStore.getState().setViewing({ owner: useAuthStore.getState().user!.email });
+  } else {
+    void catchUp(id);
+  }
+}
+
+/** After someone else's turn: their changes are loaded, or yours that couldn't be saved are sent. */
+async function catchUp(id: string) {
+  if (localProject(id)) {
+    useProjectStore.getState().setViewing(null);
+    lastSaved = null;
+    // Where the copies differ, this asks which to keep.
+    useSaveStore.setState({ status: 'idle', problem: '' });
+    return saveCurrent();
+  }
+  try {
+    const saved = await openSaved(id);
+    if (openId() !== id) return;
+    versions.set(id, saved.version);
+    showCopy(parseProject(saved.project), null);
+    useSaveStore.setState({ status: 'saved', problem: '' });
+  } catch (err) {
+    useProjectStore.getState().setViewing(null);
+    pushToast((err as Error).message, 'error', 5000);
+  }
+}
+
+export async function takeOver() {
+  const id = openId();
+  await takeOverLock(id);
+  setHeld(id, null);
+}
+
+async function check() {
+  const t = together();
+  if (!t) return leaveShared();
+  if (t.role === 'owner') return watchOwn(t.id);
+  try {
+    if (t.editing) {
+      if (Date.now() - lastChange >= IDLE_MS) {
+        await stopEditing();
+        return void pushToast('You stopped changing things, so your turn to edit ended.');
+      }
+      await lockShared(t.id);
+      if (lastSaved === null) saveCurrent();
+    } else {
+      const found = await openSharedProject(t.id);
+      update(t.id, { role: found.role, holder: found.holder });
+    }
+  } catch (err) {
+    const now = together(t.id);
+    if (!now || !(err instanceof ApiError && (err.status === 423 || err.status === 404 || err.status === 403))) return;
+    if (now.editing) lostTurn(now, err.message);
+    if (err.status === 404) {
+      clearInterval(checking);
+      update(t.id, { role: 'view', holder: null });
+    }
+  }
 }
 
 /** Makes the shared project that's open into a project of your own. */
@@ -218,7 +430,16 @@ export function makeOwnCopy() {
   pushToast('This copy is yours to change. Table rows and secrets weren’t copied.');
 }
 
-onViewOnlyChange(() => pushToast('You can only look at this project. Make a copy to change it.', 'error'));
+onViewOnlyChange(() => {
+  const t = together();
+  const why =
+    t?.role === 'owner'
+      ? `${t.holder} is editing this project. “Take over” to change it.`
+      : t?.role === 'edit' && !t.holder
+        ? 'Press “Start editing” to change this project.'
+        : 'You can only look at this project. Make a copy to change it.';
+  pushToast(why, 'error');
+});
 
 /** Opens the account's copy of the open project, dropping the changes made here. */
 export async function openNewestCopy() {
@@ -244,9 +465,16 @@ export function keepThisCopy() {
 }
 
 /** Before the page closes: work that wasn't sent yet is kept in this browser. */
-export function saveBeforeClosing() {
+export function saveBeforeClosing(event?: Event) {
   const project = useProjectStore.getState().project;
-  if (viewing()) return;
+  const t = together(project.id);
+  if (t?.editing) {
+    const { status } = useSaveStore.getState();
+    // The browser asks before closing on a change not sent yet.
+    if (status !== 'saved') return event?.preventDefault();
+    return void unlockShared(project.id, true).catch(() => {});
+  }
+  if (viewing() || (t && t.role !== 'owner')) return;
   if (!signedIn()) return project === lastSaved ? undefined : saveLocal(project);
   if (project !== lastSaved || useSaveStore.getState().status !== 'saved') keepHere(project);
 }
@@ -271,6 +499,7 @@ async function openLast() {
         useProjectStore.getState().loadProject(project);
         lastSaved = useProjectStore.getState().project;
         useSaveStore.setState({ ready: true, status: 'saved' });
+        if (saved.editors) void watchOwn(id);
         return;
       } catch (err) {
         // Gone, or another account's: shared with this one, or else something new instead.
@@ -278,7 +507,7 @@ async function openLast() {
         project = null;
         const shared = await openSharedProject(id).catch(() => null);
         if (shared) {
-          showShared(id, parseProject(shared.project), shared.owner);
+          showShared(id, shared);
           useSaveStore.setState({ ready: true });
           return;
         }
@@ -291,6 +520,7 @@ async function openLast() {
   if (project) {
     lastSaved = useProjectStore.getState().project;
     openInEditor(project);
+    void watchOwn(project.id);
   } else {
     useProjectStore.getState().loadProject(TEMPLATES.find((t) => t.id === 'hello')!.create());
     lastSaved = useProjectStore.getState().project;
@@ -312,7 +542,10 @@ useAuthStore.subscribe((s, prev) => {
   refused.clear();
   versions.clear();
   useSaveStore.setState({ status: 'idle', problem: '' });
-  if (viewing()) {
+  const shared = together();
+  clearInterval(checking);
+  useTogether.setState({ together: null });
+  if (viewing() || (shared && shared.role !== 'owner')) {
     // It was shared with the account that was signed in.
     useProjectStore.getState().loadProject(TEMPLATES.find((t) => t.id === 'hello')!.create());
     lastSaved = useProjectStore.getState().project;

@@ -3105,6 +3105,11 @@ a.icon-btn {
   font-size: 12px;
   white-space: nowrap;
 }
+.view-only .holder {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .share-dialog form .field-input {
   margin: 4px 0 8px;
 }

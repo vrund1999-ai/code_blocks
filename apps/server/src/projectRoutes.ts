@@ -1,6 +1,6 @@
 // Projects saved to the signed-in account:
 //   GET    /api/projects              { projects: [{ id, name, version, updatedAt }] }
-//   GET    /api/projects/:projectId   { project, version, updatedAt }
+//   GET    /api/projects/:projectId   { project, version, updatedAt, editors }: `editors` when others may edit it
 //   PUT    /api/projects/:projectId   { project, baseVersion }  → { version, updatedAt }
 //   DELETE /api/projects/:projectId   deletes the saved copy and its history, stops its server workflows and unpublishes it
 //   GET    /api/projects/:projectId/versions      { versions: [{ id, name, label, savedAt, screens, elements, blocks }] }
@@ -14,7 +14,7 @@ import { bodyLimit } from 'hono/body-limit';
 import type { AuthEnv } from './authRoutes';
 import type { SqliteProjects } from './projects';
 import type { SqlitePublications } from './publications';
-import type { SqliteShares } from './shares';
+import { OWNER_LOCK_MS, type SqliteShares } from './shares';
 import type { Workflows } from './workflows';
 
 /** The biggest project accepted. */
@@ -42,7 +42,7 @@ function parseSent(project: unknown, projectId: string): ReturnType<typeof parse
 }
 
 /** The body of a save, or a message saying what's wrong. */
-function parseSave(body: unknown, projectId: string): { project: ReturnType<typeof parseProject>; base: number | null | 'any' } | string {
+export function parseSave(body: unknown, projectId: string): { project: ReturnType<typeof parseProject>; base: number | null | 'any' } | string {
   if (typeof body !== 'object' || body === null) return 'Send { project, baseVersion } as JSON.';
   const { project, baseVersion } = body as Record<string, unknown>;
   const base = baseVersion === undefined ? null : baseVersion;
@@ -61,7 +61,8 @@ export function projectRoutes(projects: SqliteProjects, workflows: Workflows, pu
   app.get('/:projectId', (c) => {
     const saved = projects.get(c.req.param('projectId'));
     if (!saved) return c.json(problem(NOT_SAVED), 404);
-    return c.json({ project: saved.project, version: saved.version, updatedAt: saved.updatedAt });
+    const editors = !!shares?.hasEditors(saved.id);
+    return c.json({ project: saved.project, version: saved.version, updatedAt: saved.updatedAt, editors });
   });
 
   const sizeLimit = bodyLimit({ maxSize: MAX_PROJECT_BYTES, onError: (c) => c.json(problem('The project is too big to save (over 2 MB).'), 413) });
@@ -100,7 +101,14 @@ export function projectRoutes(projects: SqliteProjects, workflows: Workflows, pu
       }
       const req = parseSave(body, c.req.param('projectId'));
       if (typeof req === 'string') return c.json(problem(req), 400);
-      const result = projects.save(c.get('user')!.id, req.project, req.base);
+      // While someone it's shared with is editing, the owner waits (or takes over).
+      const user = c.get('user')!;
+      const held = shares?.holder(req.project.id);
+      if (held && held.userId !== user.id) {
+        return c.json({ ...problem(`${held.email} is editing this project.`), holder: held.email }, 423);
+      }
+      const result = projects.save(user.id, req.project, req.base);
+      if (result.ok && shares?.hasEditors(req.project.id)) shares.lock(req.project.id, user, OWNER_LOCK_MS);
       if (!result.ok) return c.json({ ...problem(CHANGED_ELSEWHERE), current: result.current }, 409);
       return c.json({ version: result.saved.version, updatedAt: result.saved.updatedAt });
     },

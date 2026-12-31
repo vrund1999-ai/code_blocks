@@ -56,6 +56,8 @@ export const onViewOnlyChange = (fn: () => void) => void (viewOnlyListener = fn)
 
 interface Actions {
   loadProject(project: Project, viewing?: Viewing): void;
+  /** Stops, or starts again, changes to the open project. */
+  setViewing(viewing: Viewing | null): void;
   setTab(tab: Tab): void;
   select(sel: Selection): void;
   selectNotes(ids: string[]): void;
@@ -273,6 +275,14 @@ export const useProjectStore = create<ProjectStore>()(
       ...initialState(makeProject()),
 
       loadProject: (project, viewing) => set((s) => ({ ...initialState(project), viewing: viewing ?? null, clipboard: s.clipboard })),
+      setViewing: (viewing) =>
+        set((s) => {
+          s.viewing = viewing;
+          // Nothing from before can be undone into someone else's turn.
+          s.past = [];
+          s.future = [];
+          s.lastEdit = null;
+        }),
       setTab: (tab) => set((s) => void (s.tab = tab)),
       select: (sel) =>
         set((s) => {
