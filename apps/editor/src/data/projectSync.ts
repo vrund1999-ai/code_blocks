@@ -314,12 +314,17 @@ export async function stopEditing() {
   const t = together();
   if (!t?.editing) return;
   saveCurrent();
-  update(t.id, { editing: false });
+  // A change the server turned down isn't sent again, so it stays on screen to be copied.
+  const refusedChange = useSaveStore.getState().status === 'refused';
+  update(t.id, { editing: false, unsent: refusedChange });
+  if (refusedChange) warnUnsent();
   useProjectStore.getState().setViewing({ owner: t.owner });
   useSaveStore.setState({ status: 'idle', problem: '' });
   sharedSaves = sharedSaves.then(() => unlockShared(t.id).then(() => {}, () => {}));
   await sharedSaves;
 }
+
+const warnUnsent = () => pushToast('Your last changes couldn’t be saved. Keep them with “Make a copy”.', 'error', 8000);
 
 /** The turn ended without being handed back: taken over, or no longer invited. */
 function lostTurn(t: Together, why: string) {
@@ -340,7 +345,15 @@ function sendShared(project: Project) {
       if (together(id)?.editing && lastSaved === project) setStatus(id, 'saved');
     } catch (err) {
       const t = together(id);
-      if (!t?.editing) return;
+      if (!t) return;
+      if (!t.editing) {
+        // Handed back while this was on its way, and it didn't get there.
+        if (!t.unsent && useProjectStore.getState().project === project) {
+          update(id, { unsent: true });
+          warnUnsent();
+        }
+        return;
+      }
       if (err instanceof ApiError && (err.status === 423 || err.status === 404)) return lostTurn(t, err.message);
       // Sent again at the next check.
       if (err instanceof OfflineError) lastSaved = null;
