@@ -14,6 +14,8 @@ export interface Together {
   editing: boolean;
   /** Who else is editing it. */
   holder: string | null;
+  /** Your turn ended with changes not saved: they stay on screen, so newer copies aren't loaded over them. */
+  unsent?: boolean;
 }
 
 export const useTogether = create<{ together: Together | null }>()(() => ({ together: null }));

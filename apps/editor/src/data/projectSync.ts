@@ -302,7 +302,7 @@ export async function startEditing() {
   if (!t) return;
   const turn = await lockShared(t.id);
   if (!together(t.id)) return void unlockShared(t.id).catch(() => {});
-  update(t.id, { editing: true, holder: null });
+  update(t.id, { editing: true, holder: null, unsent: false });
   versions.set(t.id, turn.version);
   showCopy(parseProject(turn.project), null);
   lastChange = Date.now();
@@ -323,7 +323,8 @@ export async function stopEditing() {
 
 /** The turn ended without being handed back: taken over, or no longer invited. */
 function lostTurn(t: Together, why: string) {
-  update(t.id, { editing: false });
+  const unsent = useSaveStore.getState().status !== 'saved' || useProjectStore.getState().project !== lastSaved;
+  update(t.id, { editing: false, unsent });
   useProjectStore.getState().setViewing({ owner: t.owner });
   useSaveStore.setState({ status: 'idle', problem: '' });
   pushToast(`${why} Changes not saved yet can be kept with “Make a copy”.`, 'error', 8000);
@@ -366,7 +367,7 @@ export async function watchOwn(id: string) {
 /** Loads the newest copy of a project that's only being looked at. Not while the app is running in the preview. */
 async function refresh(id: string) {
   const t = together(id);
-  if (!t || t.editing || useRuntimeStore.getState().running) return;
+  if (!t || t.editing || t.unsent || useRuntimeStore.getState().running) return;
   const saved = t.role === 'owner' ? await openSaved(id) : await openSharedProject(id);
   if (!together(id) || together(id)!.editing || !useProjectStore.getState().viewing) return;
   versions.set(id, saved.version);
