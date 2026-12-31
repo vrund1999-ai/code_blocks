@@ -4,6 +4,12 @@
 
 Build apps without writing code. Lay out your screens by dragging elements, make them do things by connecting blocks with arrows, and press **▶ Run** to use your app straight away.
 
+## See it in action
+
+A stock price board built in the editor, then run: a List, two Texts and seven blocks. Shown at double speed, with made-up sample prices.
+
+![Building a stock price board in Code Blocks, then running it while the blocks light up and the prices update](https://github.com/vrund1999-ai/code_blocks/blob/pr-assets/readme/stock-board.gif?raw=true)
+
 ## Getting started
 
 ```bash
