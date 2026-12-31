@@ -185,6 +185,27 @@ describe('saving the open project', () => {
   });
 });
 
+describe('switching projects while a save is under way', () => {
+  it('still sends the last change of each project left', async () => {
+    signIn();
+    let release = () => {};
+    answer = () => new Promise((resolve) => (release = () => resolve(json({ version: 1, updatedAt: 1 }))));
+    const first = openNew('First');
+    saveCurrent();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    first.rename('First, last change');
+    saveCurrent();
+    openNew('Second');
+    saveCurrent();
+    openNew('Third');
+    saveCurrent();
+
+    answer = () => json({ version: 2, updatedAt: 1 });
+    release();
+    await vi.waitFor(() => expect(sent.map((s) => s.project.name)).toEqual(['First', 'First, last change', 'Second', 'Third']));
+  });
+});
+
 describe('signing out', () => {
   /** Answers saves only once `release` is called. */
   function holdSaves() {
