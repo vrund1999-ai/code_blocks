@@ -87,6 +87,11 @@ export function openSharedProject(id: string) {
 
 const shared = (id: string) => `/api/shared/${encodeURIComponent(id)}`;
 
+/** Enough to tell whether a shared project that's open has changed. */
+export function sharedStatus(id: string) {
+  return call<{ version: number; role: ShareRole; holder: string | null }>(`${shared(id)}/status`, {}, PROJECTS_OFFLINE);
+}
+
 /** Takes, or renews, your turn to edit a shared project. Rejects with a 423 ApiError while someone else has it. */
 export function lockShared(id: string) {
   return call<{ project: Project; version: number }>(`${shared(id)}/lock`, { method: 'POST' }, PROJECTS_OFFLINE);
@@ -103,7 +108,7 @@ export function saveShared(project: Project, baseVersion: number) {
 
 /** Who else is editing your project, and whether anyone else may. */
 export function ownLock(id: string) {
-  return call<{ holder: string | null; editors: boolean }>(`${url(id)}/lock`, {}, PROJECTS_OFFLINE);
+  return call<{ holder: string | null; editors: boolean; version: number | null }>(`${url(id)}/lock`, {}, PROJECTS_OFFLINE);
 }
 
 export function takeOverLock(id: string) {

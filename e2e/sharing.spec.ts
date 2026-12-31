@@ -147,6 +147,11 @@ test('someone invited to edit takes turns with the owner', async ({ appNoBoot: a
   await name.fill('Mine');
   await expect(name).toHaveValue('Edited by a friend');
 
+  // Their changes show as they're saved.
+  await rename(page, theirName, 'Still going');
+  await app.page.clock.runFor(15_000);
+  await expect(name).toHaveValue('Still going');
+
   // Handed back, the owner gets the newest copy and can change it again.
   await theirName.fill('Finished by a friend');
   const handedBack = page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith('/lock'));
@@ -157,10 +162,15 @@ test('someone invited to edit takes turns with the owner', async ({ appNoBoot: a
   await expect(name).toHaveValue('Finished by a friend');
   await rename(app.page, name, 'Back with me');
 
+  // The friend, only looking now, sees the owner's change too.
+  await page.clock.runFor(15_000);
+  await expect(theirName).toHaveValue('Back with me');
+
   // Having just saved, the owner has it for a couple of minutes.
-  await page.getByRole('button', { name: 'Start editing' }).click();
-  await expect(page.getByText(`${account!.email} is editing this project.`).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: `${account!.email} is editing` })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start editing' })).toHaveCount(0);
   await endTurn();
+  await page.clock.runFor(15_000);
 
   // The owner can take a turn back.
   await page.getByRole('button', { name: 'Start editing' }).click();
