@@ -81,7 +81,8 @@ test.describe('export and import', () => {
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: /Export/ }).click();
     const file = await download;
-    expect(file.suggestedFilename()).toBe('Hello Name.json');
+    // WebKit on Linux puts an underscore for the space.
+    expect(file.suggestedFilename()).toMatch(/^Hello[ _]Name\.json$/);
     const data = JSON.parse(await readFile(await file.path(), 'utf8'));
     expect(data.name).toBe('Hello Name');
     expect(data.version).toBe(PROJECT_VERSION);
