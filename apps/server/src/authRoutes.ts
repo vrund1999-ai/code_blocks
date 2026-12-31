@@ -5,6 +5,8 @@
 //   GET  /api/auth/me       → { user } (null when signed out)
 //   POST /api/auth/reset           { email }: emails a link to choose a new password, if there's such an account
 //   POST /api/auth/reset/finish    { token, password }  → { user }, and signs in
+//   POST /api/auth/confirm         { token }: confirms the address a link was sent to
+//   POST /api/auth/confirm/send    emails the signed-in account that link again
 // and for the signed-in account, each checking its password:
 //   POST   /api/auth/password      { password, newPassword }: signs out its other sessions
 //   POST   /api/auth/email         { password, email }  → { user }
@@ -18,7 +20,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { tooMany, type RateLimiter } from './limits';
 import type { Email, Mailer } from './mailer';
-import { emailProblem, passwordProblem, RESET_MINUTES, SESSION_DAYS, type SqliteUsers, type User } from './users';
+import { CONFIRM_HOURS, emailProblem, passwordProblem, RESET_MINUTES, SESSION_DAYS, type SqliteUsers, type User } from './users';
 
 export const SESSION_COOKIE = 'cb_session';
 
@@ -99,6 +101,8 @@ export interface AuthLimits {
   reset: RateLimiter;
   /** New accounts, keyed by address. */
   signUp: RateLimiter;
+  /** Links confirming an address, keyed by email. */
+  confirm: RateLimiter;
   /** Where a request came from. */
   addressOf(c: Context): string;
 }
@@ -110,6 +114,8 @@ export const RESET_SENT = `If there’s an account with that email, we’ve sent
 /** Added when emails only go to the server's log, as when developing. */
 export const NOT_DELIVERED = 'This server doesn’t send email yet: the link is in the server’s log.';
 export const RESET_EXPIRED = 'This link to choose a new password has expired or was already used. Ask for a new one.';
+export const TOO_MANY_CONFIRMS = 'Too many links were sent to that email.';
+export const CONFIRM_EXPIRED = 'This link to confirm your email has expired or was already used. Send a new one from the 👤 menu.';
 export const WRONG_PASSWORD = 'That isn’t your current password.';
 export const EMAIL_TAKEN = 'There’s already an account with that email.';
 
@@ -140,6 +146,25 @@ export function authRoutes(
   const app = new Hono<AuthEnv>();
   const limit = bodyLimit({ maxSize: 4 * 1024, onError: (c) => c.json(problem('The request is too big.'), 413) });
 
+  /** Where a link in an email should lead. */
+  const editorAt = (c: Context) => (publicUrl ?? c.req.header('origin') ?? new URL(c.req.url).origin).replace(/\/+$/, '');
+
+  /** Emails a link that confirms the address, unless too many went to it. Returns the seconds to wait, or 0. */
+  const sendConfirmation = (c: Context, user: User): number => {
+    const wait = limits?.confirm.take(user.email);
+    if (wait) return wait;
+    sendLater(mailer, {
+      to: user.email,
+      subject: 'Confirm your email for Code Blocks',
+      text:
+        `A Code Blocks account was made with ${user.email}.\n\n` +
+        `To confirm that this address is yours, open this link within ${CONFIRM_HOURS} hours:\n` +
+        `${editorAt(c)}/#confirm=${users.startConfirmation(user.id)}\n\n` +
+        'If it wasn’t you, ignore this email and don’t open the link. Nothing else will be sent to you.',
+    });
+    return 0;
+  };
+
   app.get('/me', (c) => c.json({ user: c.get('user') }));
 
   app.post('/signup', limit, async (c) => {
@@ -153,6 +178,7 @@ export function authRoutes(
     const user = await users.create(creds.email, creds.password);
     if (!user) return c.json(problem('There’s already an account with that email. Sign in instead.'), 409);
     limits?.signUp.count(address);
+    sendConfirmation(c, user);
     startSession(c, users, user, trustProxy);
     return c.json({ user });
   });
@@ -183,8 +209,7 @@ export function authRoutes(
     if (wait) return tooMany(c, wait, TOO_MANY_RESETS);
     const user = users.findByEmail(email);
     if (user) {
-      const base = (publicUrl ?? c.req.header('origin') ?? new URL(c.req.url).origin).replace(/\/+$/, '');
-      const link = `${base}/#reset=${users.startReset(user.id)}`;
+      const link = `${editorAt(c)}/#reset=${users.startReset(user.id)}`;
       sendLater(mailer, {
         to: user.email,
         subject: 'Choose a new password for Code Blocks',
@@ -208,6 +233,25 @@ export function authRoutes(
     if (!user) return c.json(problem(RESET_EXPIRED), 400);
     startSession(c, users, user, trustProxy);
     return c.json({ user });
+  });
+
+  // No sign-in needed: the link may be opened on another device.
+  app.post('/confirm', limit, async (c) => {
+    const token = (await readObject(c))?.token;
+    if (typeof token !== 'string') return c.json(problem('Send { token } as JSON.'), 400);
+    const user = users.confirmEmail(token);
+    if (!user) return c.json(problem(CONFIRM_EXPIRED), 400);
+    return c.json({ ok: true, email: user.email });
+  });
+
+  app.post('/confirm/send', async (c) => {
+    const user = c.get('user');
+    if (!user) return c.json(problem(SIGN_IN_NEEDED), 401);
+    if (user.confirmed) return c.json({ ok: true, message: 'Your email is already confirmed.' });
+    const wait = sendConfirmation(c, user);
+    if (wait) return tooMany(c, wait, TOO_MANY_CONFIRMS);
+    const sent = `We’ve sent a link to ${user.email}. It works for ${CONFIRM_HOURS} hours.`;
+    return c.json({ ok: true, message: mailer?.delivers ? sent : `${sent} ${NOT_DELIVERED}` });
   });
 
   /**
@@ -257,6 +301,7 @@ export function authRoutes(
           'Sign in with the new email from now on.\n\n' +
           'If it wasn’t you, someone else knows your password. Ask whoever runs this Code Blocks server for help.',
       });
+      sendConfirmation(c, user);
     }
     return c.json({ user });
   });

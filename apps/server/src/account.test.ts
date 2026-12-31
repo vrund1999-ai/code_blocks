@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app';
-import { EMAIL_TAKEN, NOT_DELIVERED, RESET_EXPIRED, RESET_SENT, SIGN_IN_NEEDED, TOO_MANY_RESETS, WRONG_PASSWORD } from './authRoutes';
+import { CONFIRM_EXPIRED, EMAIL_TAKEN, NOT_DELIVERED, RESET_EXPIRED, RESET_SENT, SIGN_IN_NEEDED, TOO_MANY_CONFIRMS, TOO_MANY_RESETS, WRONG_PASSWORD } from './authRoutes';
 import { openDatabase } from './db';
 import { SqliteDeployments } from './deployments';
 import { DEFAULT_LIMITS } from './limits';
@@ -33,12 +33,14 @@ function setup(opts: Parameters<typeof createApp>[0] = {}) {
     const mail = mailer.sent.filter((m) => m.to === to).at(-1);
     return mail?.text.match(/#reset=([\w-]+)/)?.[1];
   };
-  return { app, mailer, users, signIn, tokenFor };
+  /** The password reset emails: signing up sends one of its own, to confirm the address. */
+  const resetMails = () => mailer.sent.filter((m) => m.subject === 'Choose a new password for Code Blocks');
+  return { app, mailer, users, signIn, tokenFor, resetMails };
 }
 
 describe('password reset', () => {
   it('emails a link that sets a new password once, signs in, and signs out other sessions', async () => {
-    const { app, mailer, signIn, tokenFor } = setup();
+    const { app, signIn, tokenFor, resetMails } = setup();
     const ada = await signedIn(app, 'ada@example.com');
 
     // The same answer whether or not there's an account, and only accounts get an email.
@@ -48,17 +50,17 @@ describe('password reset', () => {
       expect(await res.json()).toEqual({ ok: true, message: RESET_SENT });
     }
     await Promise.resolve();
-    expect(mailer.sent.map((m) => m.to)).toEqual(['ada@example.com']);
-    expect(mailer.sent[0].subject).toBe('Choose a new password for Code Blocks');
-    expect(mailer.sent[0].text).toMatch(new RegExp(`https://blocks\\.example\\.com/#reset=[\\w-]{43}\\n`));
-    expect(mailer.sent[0].text).toContain(`within ${RESET_MINUTES} minutes`);
+    expect(resetMails().map((m) => m.to)).toEqual(['ada@example.com']);
+    expect(resetMails()[0].text).toMatch(new RegExp(`https://blocks\\.example\\.com/#reset=[\\w-]{43}\\n`));
+    expect(resetMails()[0].text).toContain(`within ${RESET_MINUTES} minutes`);
     const token = tokenFor('ada@example.com')!;
 
     const short = await app.request('/api/auth/reset/finish', post({ token, password: 'short' }));
     expect(short.status).toBe(400);
     const done = await app.request('/api/auth/reset/finish', post({ token, password: 'battery staple' }));
     expect(done.status).toBe(200);
-    expect(await done.json()).toEqual({ user: { id: expect.any(String), email: 'ada@example.com' } });
+    // The link reached the address, so it's confirmed as well.
+    expect(await done.json()).toEqual({ user: { id: expect.any(String), email: 'ada@example.com', confirmed: true } });
     // Signed in with the new password; the old session and password no longer work.
     expect(await (await app.request('/api/auth/me', { headers: { cookie: cookieOf(done) } })).json()).toMatchObject({
       user: { email: 'ada@example.com' },
@@ -91,10 +93,10 @@ describe('password reset', () => {
   });
 
   it('links to the page that asked, when no PUBLIC_URL is set', async () => {
-    const { app, mailer } = setup({ publicUrl: undefined });
+    const { app, resetMails } = setup({ publicUrl: undefined });
     await signedIn(app, 'cy@example.com');
     await app.request('/api/auth/reset', post({ email: 'cy@example.com' }, { origin: 'http://localhost:5173' }));
-    expect(mailer.sent[0].text).toContain('http://localhost:5173/#reset=');
+    expect(resetMails()[0].text).toContain('http://localhost:5173/#reset=');
   });
 
   it('says where the link is when the server only logs emails', async () => {
@@ -104,13 +106,72 @@ describe('password reset', () => {
   });
 
   it('are limited per email', async () => {
-    const { app, mailer } = setup({ limits: { ...DEFAULT_LIMITS, reset: { count: 2, seconds: 3600 } } });
+    const { app, resetMails } = setup({ limits: { ...DEFAULT_LIMITS, reset: { count: 2, seconds: 3600 } } });
     await signedIn(app, 'di@example.com');
     for (let i = 0; i < 2; i++) expect((await app.request('/api/auth/reset', post({ email: 'di@example.com' }))).status).toBe(200);
     const blocked = await app.request('/api/auth/reset', post({ email: 'DI@example.com' }));
     expect(blocked.status).toBe(429);
     expect(await errorOf(blocked)).toBe(`${TOO_MANY_RESETS} Try again in an hour.`);
+    expect(resetMails()).toHaveLength(2);
+  });
+});
+
+describe('confirming an address', () => {
+  const confirmToken = (mailer: MemoryMailer, to: string) =>
+    mailer.sent.filter((m) => m.to === to).at(-1)?.text.match(/#confirm=([\w-]+)/)?.[1];
+  const me = async (as: Awaited<ReturnType<typeof signedIn>>) =>
+    ((await (await as('/api/auth/me')).json()) as { user: { confirmed: boolean } }).user;
+
+  it('takes the link sent at sign-up, once, without being signed in', async () => {
+    const { app, mailer } = setup();
+    const ada = await signedIn(app, 'ada@example.com');
+    expect(await me(ada)).toMatchObject({ confirmed: false });
+    expect(mailer.sent[0].text).toContain('https://blocks.example.com/#confirm=');
+    const token = confirmToken(mailer, 'ada@example.com');
+
+    const done = await app.request('/api/auth/confirm', post({ token }));
+    expect(await done.json()).toEqual({ ok: true, email: 'ada@example.com' });
+    expect(await me(ada)).toMatchObject({ confirmed: true });
+    const again = await app.request('/api/auth/confirm', post({ token }));
+    expect(again.status).toBe(400);
+    expect(await errorOf(again)).toBe(CONFIRM_EXPIRED);
+  });
+
+  it('can be asked for again, a few times, and the newest link is the one that works', async () => {
+    const { app, mailer } = setup({ limits: { ...DEFAULT_LIMITS, confirm: { count: 2, seconds: 3600 } } });
+    const bo = await signedIn(app, 'bo@example.com');
+    const first = confirmToken(mailer, 'bo@example.com');
+    expect((await bo('/api/auth/confirm/send', post({}))).status).toBe(200);
+    const blocked = await bo('/api/auth/confirm/send', post({}));
+    expect(blocked.status).toBe(429);
+    expect(await errorOf(blocked)).toContain(TOO_MANY_CONFIRMS);
     expect(mailer.sent).toHaveLength(2);
+    expect((await app.request('/api/auth/confirm', post({ token: first }))).status).toBe(400);
+    expect((await app.request('/api/auth/confirm', post({ token: confirmToken(mailer, 'bo@example.com') }))).status).toBe(200);
+  });
+
+  it('is needed again for a new address, and a link to the old one doesn’t do it', async () => {
+    const { app, mailer } = setup();
+    const cy = await signedIn(app, 'cy@example.com');
+    const old = confirmToken(mailer, 'cy@example.com');
+    await cy('/api/auth/email', post({ password: 'correct horse', email: 'cy@new.example' }));
+    expect((await app.request('/api/auth/confirm', post({ token: old }))).status).toBe(400);
+    await app.request('/api/auth/confirm', post({ token: confirmToken(mailer, 'cy@new.example') }));
+    expect(await me(cy)).toMatchObject({ confirmed: true });
+    // Changing to the address it already has leaves it confirmed.
+    await cy('/api/auth/email', post({ password: 'correct horse', email: 'CY@new.example' }));
+    expect(await me(cy)).toMatchObject({ confirmed: true });
+  });
+
+  it('works for accounts made before addresses were confirmed', () => {
+    const db = openDatabase(':memory:');
+    db.exec(
+      'CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL) STRICT',
+    );
+    db.exec("INSERT INTO users VALUES ('u1', 'old@example.com', 'x', '2026-01-01')");
+    const users = new SqliteUsers(db);
+    expect(users.findByEmail('old@example.com')).toEqual({ id: 'u1', email: 'old@example.com', confirmed: false });
+    expect(users.confirmEmail(users.startConfirmation('u1'))).toMatchObject({ confirmed: true });
   });
 });
 
@@ -145,12 +206,15 @@ describe('account settings', () => {
     expect((await ada('/api/auth/email', post({ password: 'wrong horse', email: 'ada@new.example' }))).status).toBe(403);
 
     const changed = await ada('/api/auth/email', post({ password: 'correct horse', email: ' Ada@New.example ' }));
-    expect(await changed.json()).toEqual({ user: { id: ownId, email: 'ada@new.example' } });
+    expect(await changed.json()).toEqual({ user: { id: ownId, email: 'ada@new.example', confirmed: false } });
     expect(await (await ada('/api/auth/me')).json()).toMatchObject({ user: { email: 'ada@new.example' } });
     expect((await signIn('ada@new.example', 'correct horse')).status).toBe(200);
     expect((await signIn('ada@example.com', 'correct horse')).status).toBe(401);
     await Promise.resolve();
-    expect(mailer.sent).toMatchObject([{ to: 'ada@example.com', subject: 'Your Code Blocks email was changed' }]);
+    expect(mailer.sent.slice(2)).toMatchObject([
+      { to: 'ada@example.com', subject: 'Your Code Blocks email was changed' },
+      { to: 'ada@new.example', subject: 'Confirm your email for Code Blocks' },
+    ]);
     // A link sent to the old email no longer works.
     expect((await app.request('/api/auth/reset/finish', post({ token: reset, password: 'battery staple' }))).status).toBe(400);
   });

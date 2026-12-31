@@ -24,7 +24,8 @@ test('a forgotten password is reset with a link sent by email', async ({ app, pa
   // The test server has no SMTP server, so it says so.
   await expect(account.getByRole('status')).toContainText('the link is in the server’s log');
 
-  const mail = await lastEmail(email);
+  // The second email: the first asked to confirm the address.
+  const mail = await lastEmail(email, 2);
   expect(mail.subject).toBe('Choose a new password for Code Blocks');
   const link = linkIn(mail);
   expect(link).toMatch(/^http:\/\/localhost:\d+\/#reset=[\w-]{43}$/);
@@ -80,9 +81,9 @@ test.describe('signed in', () => {
     await menu.getByLabel('Current password').fill('battery staple');
     await menu.getByLabel('New email').fill(newEmail);
     await menu.getByRole('button', { name: 'Change email' }).click();
-    await expect(app.globalToasts.last()).toHaveText(`Your email is now ${newEmail}.`);
+    await expect(app.globalToasts.last()).toHaveText(`Your email is now ${newEmail}. We’ve sent you a link to confirm it.`);
     await expect(accountButton).toContainText(newEmail);
-    expect((await lastEmail(account!.email)).subject).toBe('Your Code Blocks email was changed');
+    expect((await lastEmail(account!.email, 2)).subject).toBe('Your Code Blocks email was changed');
 
     // Signed in with the new email and password after a reload.
     await app.reload();
@@ -124,4 +125,40 @@ test.describe('signed in', () => {
     expect(await (await page.request.get('/api/projects')).json()).toEqual({ projects: [] });
     allowRefused(consoleErrors);
   });
+});
+
+test('signing up sends a link that confirms the address', async ({ app, page, consoleErrors }) => {
+  const email = `confirm-${randomUUID()}@example.test`;
+  const account = page.getByRole('dialog', { name: 'Account' });
+  const accountButton = page.getByRole('button', { name: /👤/ }).first();
+  await accountButton.click();
+  await account.getByRole('button', { name: 'New here? Create an account' }).click();
+  await account.getByLabel('Email').fill(email);
+  await account.getByLabel('Password').fill(TEST_PASSWORD);
+  await account.getByRole('button', { name: 'Create account' }).click();
+  await expect(accountButton).toContainText(email);
+
+  await accountButton.click();
+  await expect(account).toContainText('Your email isn’t confirmed yet.');
+  await account.getByRole('button', { name: 'Send the link again' }).click();
+  await expect(account.getByRole('status')).toContainText(`We’ve sent a link to ${email}.`);
+  const link = linkIn(await lastEmail(email, 2));
+  expect(link).toMatch(/^http:\/\/localhost:\d+\/#confirm=[\w-]{43}$/);
+
+  // Opened in a new tab, as from an email. Nothing is confirmed until the button is pressed.
+  const tab = await page.context().newPage();
+  await tab.goto(link);
+  const tabAccount = tab.getByRole('dialog', { name: 'Account' });
+  await expect(tab).toHaveURL(/\/$/);
+  await tabAccount.getByRole('button', { name: 'Yes, this is my address' }).click();
+  await expect(tabAccount).toBeHidden();
+  await tab.getByRole('button', { name: /👤/ }).first().click();
+  await expect(tabAccount).toContainText(`Signed in as ${email}`);
+  await expect(tabAccount).not.toContainText('isn’t confirmed');
+  await tab.close();
+
+  await app.reload();
+  await accountButton.click();
+  await expect(account).not.toContainText('isn’t confirmed');
+  allowRefused(consoleErrors);
 });

@@ -24,7 +24,7 @@ test('guests build without an account, and sign up, out and in from the toolbar'
   await expect(account.getByRole('alert')).toHaveText('⚠ Use a password of at least 8 characters.');
   await account.getByLabel('Password').fill(TEST_PASSWORD);
   await account.getByLabel('Password').press('Enter');
-  await expect(app.globalToasts.last()).toHaveText(`Welcome! You’re signed in as ${email}.`);
+  await expect(app.globalToasts.last()).toHaveText(`Welcome! You’re signed in as ${email}. We’ve sent you a link to confirm that address.`);
   await expect(account).toBeHidden();
   await expect(accountButton).toContainText(email);
 

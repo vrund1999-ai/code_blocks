@@ -14,8 +14,20 @@ const scrypt = (password: string, salt: Buffer, keylen: number, opts: ScryptOpti
 export interface User {
   id: string;
   email: string;
+  /** Whether a link sent to the address was used, so it's known to be theirs. */
+  confirmed: boolean;
 }
 
+interface UserRow {
+  id: string;
+  email: string;
+  email_confirmed: number;
+}
+
+const toUser = (row: UserRow): User => ({ id: row.id, email: row.email, confirmed: row.email_confirmed === 1 });
+
+/** How long a link confirming an email address works. */
+export const CONFIRM_HOURS = 24;
 /** How long a sign-in lasts. */
 export const SESSION_DAYS = 30;
 /** How long a password reset link works. */
@@ -77,7 +89,13 @@ export class SqliteUsers {
         id TEXT PRIMARY KEY,
         email TEXT NOT NULL UNIQUE COLLATE NOCASE,
         password_hash TEXT NOT NULL,
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        email_confirmed INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS email_confirmations (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        expires_at INTEGER NOT NULL
       ) STRICT;
       CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY,
@@ -95,12 +113,44 @@ export class SqliteUsers {
         expires_at INTEGER NOT NULL
       ) STRICT;
     `);
+    // Databases made before addresses were confirmed.
+    const columns = db.prepare('PRAGMA table_info(users)').all() as { name: string }[];
+    if (!columns.some((c) => c.name === 'email_confirmed')) {
+      db.exec('ALTER TABLE users ADD COLUMN email_confirmed INTEGER NOT NULL DEFAULT 0');
+    }
+  }
+
+  /** A token for a link that confirms the account's address. Links sent before stop working. */
+  startConfirmation(userId: string, now = Date.now()): string {
+    const token = randomBytes(32).toString('base64url');
+    this.db.prepare('DELETE FROM email_confirmations WHERE user_id = ? OR expires_at <= ?').run(userId, now);
+    this.db
+      .prepare('INSERT INTO email_confirmations (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
+      .run(sha256(token), userId, now + CONFIRM_HOURS * 60 * 60 * 1000);
+    return token;
+  }
+
+  /** Marks the address confirmed with a link's token, which then stops working. Null when the token isn't valid. */
+  confirmEmail(token: string, now = Date.now()): User | null {
+    const row = this.db.prepare('SELECT user_id, expires_at FROM email_confirmations WHERE token_hash = ?').get(sha256(token)) as
+      | { user_id: string; expires_at: number }
+      | undefined;
+    if (!row || row.expires_at <= now) return null;
+    this.markConfirmed(row.user_id);
+    return toUser(this.db.prepare('SELECT id, email, email_confirmed FROM users WHERE id = ?').get(row.user_id) as unknown as UserRow);
+  }
+
+  private markConfirmed(userId: string) {
+    this.db.prepare('UPDATE users SET email_confirmed = 1 WHERE id = ?').run(userId);
+    this.db.prepare('DELETE FROM email_confirmations WHERE user_id = ?').run(userId);
   }
 
   /** The account with this email, if there is one. */
   findByEmail(email: string): User | null {
-    const row = this.db.prepare('SELECT id, email FROM users WHERE email = ?').get(normalizeEmail(email)) as User | undefined;
-    return row ? { id: row.id, email: row.email } : null;
+    const row = this.db.prepare('SELECT id, email, email_confirmed FROM users WHERE email = ?').get(normalizeEmail(email)) as
+      | UserRow
+      | undefined;
+    return row ? toUser(row) : null;
   }
 
   /** Whether the password is the account's. */
@@ -121,16 +171,23 @@ export class SqliteUsers {
     this.db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(userId);
   }
 
-  /** The account with its new email, or null when another account has it. Reset links sent before stop working. */
+  /**
+   * The account with its new email, or null when another account has it. A
+   * different address needs confirming, and links sent before stop working.
+   */
   setEmail(userId: string, email: string): User | null {
-    const user = { id: userId, email: normalizeEmail(email) };
+    const before = this.db.prepare('SELECT id, email, email_confirmed FROM users WHERE id = ?').get(userId) as unknown as UserRow;
+    const next = normalizeEmail(email);
+    const user = { id: userId, email: next, confirmed: before.email === next && before.email_confirmed === 1 };
     try {
-      this.db.prepare('UPDATE users SET email = ? WHERE id = ?').run(user.email, userId);
+      this.db.prepare('UPDATE users SET email = ?, email_confirmed = ? WHERE id = ?').run(next, user.confirmed ? 1 : 0, userId);
     } catch (err) {
       if (String(err).includes('UNIQUE')) return null;
       throw err;
     }
     this.db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(userId);
+    // A link sent to the old address mustn't confirm the new one.
+    if (!user.confirmed) this.db.prepare('DELETE FROM email_confirmations WHERE user_id = ?').run(userId);
     return user;
   }
 
@@ -159,7 +216,9 @@ export class SqliteUsers {
     const used = this.db.prepare('DELETE FROM password_resets WHERE token_hash = ?').run(sha256(token));
     if (Number(used.changes) === 0) return null;
     await this.setPassword(row.id, password);
-    return { id: row.id, email: row.email };
+    // The link reached the address, so that's confirmed too.
+    this.markConfirmed(row.id);
+    return { id: row.id, email: row.email, confirmed: true };
   }
 
   /** The projects the account owns. */
@@ -169,23 +228,27 @@ export class SqliteUsers {
   }
 
   /** The account a project belongs to, if it does to one. */
-  ownerOf(projectId: string): { id: string; email: string } | undefined {
-    return this.db
-      .prepare('SELECT users.id, users.email FROM project_owners JOIN users ON users.id = project_owners.user_id WHERE project_id = ?')
-      .get(projectId) as { id: string; email: string } | undefined;
+  ownerOf(projectId: string): User | undefined {
+    const row = this.db
+      .prepare(
+        'SELECT users.id, users.email, users.email_confirmed FROM project_owners JOIN users ON users.id = project_owners.user_id WHERE project_id = ?',
+      )
+      .get(projectId) as UserRow | undefined;
+    return row && toUser(row);
   }
 
   /** Deletes the account, its sessions and reset links, and which projects were its. */
   remove(userId: string) {
     this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(userId);
+    this.db.prepare('DELETE FROM email_confirmations WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM project_owners WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM users WHERE id = ?').run(userId);
   }
 
   /** The new account, or null when the email already has one. */
   async create(email: string, password: string): Promise<User | null> {
-    const user = { id: randomBytes(9).toString('base64url'), email: normalizeEmail(email) };
+    const user = { id: randomBytes(9).toString('base64url'), email: normalizeEmail(email), confirmed: false };
     const hash = await hashPassword(password);
     try {
       this.db
@@ -200,12 +263,12 @@ export class SqliteUsers {
 
   /** The account, if the email and password match one. */
   async verify(email: string, password: string): Promise<User | null> {
-    const row = this.db.prepare('SELECT id, email, password_hash FROM users WHERE email = ?').get(normalizeEmail(email)) as
-      | { id: string; email: string; password_hash: string }
+    const row = this.db.prepare('SELECT id, email, email_confirmed, password_hash FROM users WHERE email = ?').get(normalizeEmail(email)) as
+      | (UserRow & { password_hash: string })
       | undefined;
     // Hash anyway when there's no such account, so the answer takes as long either way.
     const ok = await checkPassword(password, row?.password_hash ?? dummyHash());
-    return row && ok ? { id: row.id, email: row.email } : null;
+    return row && ok ? toUser(row) : null;
   }
 
   /** Starts a session and returns its token, for the cookie. */
@@ -222,11 +285,11 @@ export class SqliteUsers {
   sessionUser(token: string, now = Date.now()): User | null {
     const row = this.db
       .prepare(
-        'SELECT users.id, users.email, sessions.expires_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ?',
+        'SELECT users.id, users.email, users.email_confirmed, sessions.expires_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ?',
       )
-      .get(sha256(token)) as { id: string; email: string; expires_at: number } | undefined;
+      .get(sha256(token)) as (UserRow & { expires_at: number }) | undefined;
     if (!row || row.expires_at <= now) return null;
-    return { id: row.id, email: row.email };
+    return toUser(row);
   }
 
   endSession(token: string) {

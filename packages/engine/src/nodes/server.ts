@@ -225,7 +225,7 @@ export const serverNodes: NodeDef[] = [
     category: 'server',
     label: 'Email me',
     description:
-      'Sends an email to the address of your account, for example when someone fills in a form. It can’t email anyone else. A project can send 20 a day.' +
+      'Sends an email to the address of your account, for example when someone fills in a form. It can’t email anyone else. Your address has to be confirmed (👤), and a project can send 20 a day.' +
       ONLY_ON_SERVER,
     inputs: [
       execIn,

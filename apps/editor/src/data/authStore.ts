@@ -11,6 +11,7 @@ import { call, requestsSettled } from './api';
 export interface User {
   id: string;
   email: string;
+  confirmed: boolean;
 }
 
 export type AuthStatus = 'checking' | 'guest' | 'signed-in' | 'offline';
@@ -22,29 +23,40 @@ interface AuthState {
   menuOpen: boolean;
   /** From a password reset link (/#reset=…): the account menu asks for a new password. */
   resetToken: string | null;
+  /** From a link confirming an email address (/#confirm=…). */
+  confirmToken: string | null;
 }
 
 /**
- * The token of a password reset link the editor was opened with. It's taken
- * out of the address, so it isn't left in the browser's history.
+ * The token of a link from an email that the editor was opened with. It's
+ * taken out of the address, so it isn't left in the browser's history.
  */
-function takeResetToken(): string | null {
+function takeToken(kind: 'reset' | 'confirm'): string | null {
   if (typeof location === 'undefined') return null;
-  const token = /^#reset=([\w-]+)$/.exec(location.hash)?.[1] ?? null;
+  const token = new RegExp(`^#${kind}=([\\w-]+)$`).exec(location.hash)?.[1] ?? null;
   if (token) history.replaceState(null, '', location.pathname + location.search);
   return token;
 }
 
-const resetToken = takeResetToken();
+const resetToken = takeToken('reset');
+const confirmToken = takeToken('confirm');
 
-export const useAuthStore = create<AuthState>()(() => ({ status: 'checking', user: null, menuOpen: !!resetToken, resetToken }));
+export const useAuthStore = create<AuthState>()(() => ({
+  status: 'checking',
+  user: null,
+  menuOpen: !!(resetToken || confirmToken),
+  resetToken,
+  confirmToken,
+}));
 
 // A link opened in a tab where the editor is already open only changes the
 // address's #, without loading the page again.
 if (typeof window !== 'undefined') {
   window.addEventListener('hashchange', () => {
-    const token = takeResetToken();
-    if (token) useAuthStore.setState({ resetToken: token, menuOpen: true });
+    const reset = takeToken('reset');
+    if (reset) useAuthStore.setState({ resetToken: reset, menuOpen: true });
+    const confirm = takeToken('confirm');
+    if (confirm) useAuthStore.setState({ confirmToken: confirm, menuOpen: true });
   });
 }
 
@@ -71,7 +83,9 @@ export async function signIn(email: string, password: string, create = false) {
   );
   signedIn(user);
   useAuthStore.setState({ menuOpen: false });
-  pushToast(create ? `Welcome! You’re signed in as ${user.email}.` : `Signed in as ${user.email}.`);
+  pushToast(
+    create ? `Welcome! You’re signed in as ${user.email}. We’ve sent you a link to confirm that address.` : `Signed in as ${user.email}.`,
+  );
 }
 
 /** Run before signing out, such as to send a change that's waiting to be saved. */
@@ -115,6 +129,26 @@ export async function finishReset(password: string) {
 /** Leaves the reset link's form. */
 export const cancelReset = () => useAuthStore.setState({ resetToken: null });
 
+/** Confirms the address with the link the editor was opened with. */
+export async function confirmEmail() {
+  const token = useAuthStore.getState().confirmToken;
+  const { email } = await post<{ email: string }>('confirm', { token });
+  useAuthStore.setState({ menuOpen: false, confirmToken: null });
+  pushToast(`${email} is confirmed.`);
+  await refreshAuth();
+}
+
+/** Leaves the confirmation link's form. */
+export const cancelConfirm = () => useAuthStore.setState({ confirmToken: null });
+
+/** Emails the link that confirms your address again. Resolves with the message to show. */
+export async function sendConfirmation(): Promise<string> {
+  const { message } = await post<{ message: string }>('confirm/send', {});
+  // In case it was confirmed somewhere else since this page was loaded.
+  await refreshAuth();
+  return message;
+}
+
 /** Your other browsers are signed out. */
 export async function changePassword(password: string, newPassword: string) {
   await post('password', { password, newPassword });
@@ -124,7 +158,7 @@ export async function changePassword(password: string, newPassword: string) {
 export async function changeEmail(password: string, email: string) {
   const { user } = await post<{ user: User }>('email', { password, email });
   signedIn(user);
-  pushToast(`Your email is now ${user.email}.`);
+  pushToast(user.confirmed ? `Your email is now ${user.email}.` : `Your email is now ${user.email}. We’ve sent you a link to confirm it.`);
 }
 
 /** Deletes the account, with its projects on the server and their rows, secrets and published apps. */
