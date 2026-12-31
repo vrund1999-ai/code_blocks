@@ -41,7 +41,10 @@ test('a shared project can be looked at and copied, but not changed', async ({ a
   await page.request.post('/api/auth/confirm', { data: { token } });
   await page.goto('/');
   await page.getByRole('button', { name: /Projects/ }).click();
-  await page.getByRole('button', { name: `Shop window From ${account!.email}, to look at` }).click();
+  await page.getByRole('button', { name: /All projects/ }).click();
+  const card = page.getByRole('list', { name: 'Projects' }).getByRole('button', { name: /Shop window/ });
+  await expect(card).toContainText(`From ${account!.email}`);
+  await card.click();
   const name = page.getByLabel('Project name');
   await expect(name).toHaveValue('Shop window');
   await expect(page.getByRole('status').filter({ hasText: 'View only' })).toBeVisible();

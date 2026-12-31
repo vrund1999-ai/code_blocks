@@ -443,6 +443,7 @@ Themes included:
 | UX-16 | Copy, paste and colours for graph comments and groups | ✅ | 2026-12-29 | [#94](https://github.com/vrund1999-ai/code_blocks/pull/94) |
 | UX-17 | Toolbar fits narrower windows | ✅ | 2026-12-29 | [#87](https://github.com/vrund1999-ai/code_blocks/pull/87) |
 | UX-18 | Save status readable in a full toolbar | ✅ | 2026-12-29 | [#89](https://github.com/vrund1999-ai/code_blocks/pull/89) |
+| UX-20 | Shared projects in All projects | ✅ | 2026-12-30 |  |
 
 ### 4. UI elements and styling
 | ID | Item | Status | Completed | PR |
@@ -519,4 +520,4 @@ Themes included:
 
 ---
 
-**Totals:** 95 / 97 done · 1 in progress
+**Totals:** 96 / 98 done · 1 in progress
