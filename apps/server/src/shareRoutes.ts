@@ -3,11 +3,12 @@
 //   GET    /api/projects/:projectId/shares          { shares: [{ email, role }] }
 //   POST   /api/projects/:projectId/shares          { email, role }  → { shares, message }, emailing an invitation
 //   DELETE /api/projects/:projectId/shares/:email   → { shares }
-//   GET    /api/projects/:projectId/lock            { holder, editors }: who else is editing it
+//   GET    /api/projects/:projectId/lock            { holder, editors, version }: who else is editing it
 //   DELETE /api/projects/:projectId/lock            takes over from them
 // For the people it's shared with, once their address is confirmed:
 //   GET    /api/shared              { projects: [{ id, name, updatedAt, owner, role }], needsConfirm }
 //   GET    /api/shared/:projectId   { project, version, owner, role, holder }
+//   GET    /api/shared/:projectId/status   { version, role, holder }: to keep an open one up to date
 // and for those who may edit it:
 //   POST   /api/shared/:projectId/lock   takes or renews the lock → { project, version }
 //   DELETE /api/shared/:projectId/lock   hands it back
@@ -106,7 +107,8 @@ export function shareRoutes({ shares, projects, invites, mailer, publicUrl }: Sh
   app.get('/:projectId/lock', (c) => {
     const id = c.req.param('projectId');
     const held = shares.holder(id);
-    return c.json({ holder: held && held.userId !== c.get('user')!.id ? held.email : null, editors: shares.hasEditors(id) });
+    const holder = held && held.userId !== c.get('user')!.id ? held.email : null;
+    return c.json({ holder, editors: shares.hasEditors(id), version: projects.get(id)?.version ?? null });
   });
 
   app.delete('/:projectId/lock', (c) => {
@@ -163,6 +165,13 @@ export function sharedRoutes({ shares, projects, users }: Pick<ShareOptions, 'sh
     if (p instanceof Response) return p;
     const { project, version } = p.saved;
     return c.json({ project, version, owner: p.owner.email, role: p.role, holder: heldByOther(id, p.user) });
+  });
+
+  app.get('/:projectId/status', (c) => {
+    const id = c.req.param('projectId');
+    const p = open(c, id);
+    if (p instanceof Response) return p;
+    return c.json({ version: p.saved.version, role: p.role, holder: heldByOther(id, p.user) });
   });
 
   app.post('/:projectId/lock', (c) => {

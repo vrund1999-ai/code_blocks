@@ -146,11 +146,12 @@ describe('editing a shared project', () => {
       expect(refused.status).toBe(423);
       expect(await errorOf(refused)).toBe(beingEdited('bo@example.com'));
     }
-    expect(await (await ada('/api/projects/p1/lock')).json()).toEqual({ holder: 'bo@example.com', editors: true });
+    expect(await (await ada('/api/projects/p1/lock')).json()).toEqual({ holder: 'bo@example.com', editors: true, version: 2 });
     expect(await (await ada('/api/projects/p1')).json()).toMatchObject({ editors: true });
 
     const saved = await save(bo, version, { name: 'Bo was here' });
     expect(await saved.json()).toEqual({ version: version + 1 });
+    expect(await (await cy('/api/shared/p1/status')).json()).toEqual({ version: version + 1, role: 'edit', holder: 'bo@example.com' });
     expect(await (await ada('/api/projects/p1')).json()).toMatchObject({ project: { name: 'Bo was here' } });
     // The copy from before their turn is kept.
     const { versions } = (await (await ada('/api/projects/p1/versions')).json()) as { versions: { label: string }[] };

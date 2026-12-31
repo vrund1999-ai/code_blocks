@@ -19,7 +19,7 @@ import {
 import { newId } from '../model/factory';
 import { onViewOnlyChange, useProjectStore } from '../model/projectStore';
 import type { Project } from '../model/types';
-import { pushToast } from '../runtime/runtimeStore';
+import { pushToast, useRuntimeStore } from '../runtime/runtimeStore';
 import { TEMPLATES } from '../templates';
 import { ApiError, OfflineError } from './api';
 import { onBeforeSignOut, refreshAuth, useAuthStore } from './authStore';
@@ -30,6 +30,7 @@ import {
   ownLock,
   saveShared,
   saveToAccount,
+  sharedStatus,
   takeOverLock,
   unlockShared,
   type ShareRole,
@@ -241,11 +242,12 @@ export async function openShared(id: string) {
   showShared(id, saved);
 }
 
-function showShared(id: string, saved: { project: Project; owner: string; role: ShareRole; holder: string | null }) {
+function showShared(id: string, saved: { project: Project; version: number; owner: string; role: ShareRole; holder: string | null }) {
   leaveShared();
   starter = false;
   useProjectStore.getState().loadProject(parseProject(saved.project), { owner: saved.owner });
   lastSaved = useProjectStore.getState().project;
+  versions.set(id, saved.version);
   setLastProject(id);
   useSaveStore.setState({ status: 'idle', problem: '' });
   follow({ id, role: saved.role, owner: saved.owner, editing: false, holder: saved.holder });
@@ -351,6 +353,19 @@ export async function watchOwn(id: string) {
   }
   if (!together(id)) follow({ id, role: 'owner', owner: useAuthStore.getState().user!.email, editing: false, holder: null });
   setHeld(id, found.holder);
+  // Shows their changes as they're saved, unless a change of yours is waiting here.
+  if (found.holder && found.version !== versions.get(id) && !localProject(id)) await refresh(id);
+}
+
+/** Loads the newest copy of a project that's only being looked at. Not while the app is running in the preview. */
+async function refresh(id: string) {
+  const t = together(id);
+  if (!t || t.editing || useRuntimeStore.getState().running) return;
+  const saved = t.role === 'owner' ? await openSaved(id) : await openSharedProject(id);
+  if (!together(id) || together(id)!.editing || !useProjectStore.getState().viewing) return;
+  versions.set(id, saved.version);
+  showCopy(parseProject(saved.project), t.owner);
+  useSaveStore.setState({ status: 'idle', problem: '' });
 }
 
 const holderOf = async (id: string) => (await ownLock(id).catch(() => null))?.holder ?? null;
@@ -411,8 +426,9 @@ async function check() {
       await lockShared(t.id);
       if (lastSaved === null) saveCurrent();
     } else {
-      const found = await openSharedProject(t.id);
+      const found = await sharedStatus(t.id);
       update(t.id, { role: found.role, holder: found.holder });
+      if (found.version !== versions.get(t.id)) await refresh(t.id);
     }
   } catch (err) {
     const now = together(t.id);
