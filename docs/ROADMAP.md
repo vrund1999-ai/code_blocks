@@ -94,6 +94,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | PL-10 | Limits on invited editors | P2 | Shipped: what visitors may do with a table is the owner’s to set, and the Share dialog says to invite only trusted people to edit, as their blocks use your secrets and rows once deployed or published |
 | PL-11 | Shared projects stay up to date while you look | P2 | Shipped: an open shared project that you aren’t editing, or yours while someone else is, loads their saved changes within about 15 seconds |
 | PL-12 | An invitation links to the project | P2 | Shipped: the invitation email’s link (`/#shared=<id>`) opens the project once signed in with the confirmed address, asking for that first. The tutorial isn’t offered over what an email’s link opened |
+| PL-13 | Live updates keep your selection | P2 | Shipped: when a newer copy of a shared project loads, the selected element or block stays selected if it’s still there |
 
 ## 3. Editor UX
 | ID | Item | Priority | Notes |

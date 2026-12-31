@@ -147,10 +147,14 @@ test('someone invited to edit takes turns with the owner', async ({ appNoBoot: a
   await name.fill('Mine');
   await expect(name).toHaveValue('Edited by a friend');
 
-  // Their changes show as they're saved.
+  // Their changes show as they're saved, and what's selected here stays selected.
+  await app.page.locator('.design-canvas .el-wrap-button').click();
+  const selected = app.page.locator('.design-canvas .selected');
+  await expect(selected).toHaveCount(1);
   await rename(page, theirName, 'Still going');
   await app.page.clock.runFor(15_000);
   await expect(name).toHaveValue('Still going');
+  await expect(selected).toHaveCount(1);
 
   // Handed back, the owner gets the newest copy and can change it again.
   await theirName.fill('Finished by a friend');
