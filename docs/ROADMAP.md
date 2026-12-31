@@ -97,6 +97,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | PL-13 | Live updates keep your selection | P2 | Shipped: when a newer copy of a shared project loads, the selected element or block stays selected if it’s still there |
 | PL-14 | Unsent changes stay after a turn is taken over | P1 | Shipped: when your turn ends with changes not saved, newer copies aren’t loaded over them, so *Make a copy* still keeps them |
 | PL-15 | *Done editing* warns about a change that couldn’t be saved | P1 | Shipped: if the last change is offline or refused when you hand back, it stays on screen for *Make a copy*, with a warning |
+| PL-16 | Keep an invited editor’s unsaved change | P1 | Shipped: opening another project or starting a new turn no longer drops a change that didn’t reach the owner; it’s kept as the editor’s own copy, and closing the page asks first. Signing out still drops it |
 
 ## 3. Editor UX
 | ID | Item | Priority | Notes |

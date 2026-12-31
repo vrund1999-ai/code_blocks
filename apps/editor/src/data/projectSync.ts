@@ -248,6 +248,7 @@ function showShared(id: string, saved: { project: Project; version: number; owne
   starter = false;
   useProjectStore.getState().loadProject(parseProject(saved.project), { owner: saved.owner });
   lastSaved = useProjectStore.getState().project;
+  delivered.add(lastSaved);
   versions.set(id, saved.version);
   setLastProject(id);
   useSaveStore.setState({ status: 'idle', problem: '' });
@@ -260,6 +261,8 @@ let checking: ReturnType<typeof setInterval> | undefined;
 let lastChange = 0;
 /** Saves to someone else's project go one after another, and its turn ends after them. */
 let sharedSaves: Promise<void> = Promise.resolve();
+/** Copies of someone else's project with nothing to lose: the server has them, or they're kept elsewhere. */
+const delivered = new WeakSet<Project>();
 
 function follow(t: Together) {
   clearInterval(checking);
@@ -273,6 +276,7 @@ function leaveShared() {
   clearInterval(checking);
   if (!t) return;
   useTogether.setState({ together: null });
+  keepUnsent(t);
   if (t.editing) sharedSaves = sharedSaves.then(() => unlockShared(t.id).then(() => {}, () => {}));
 }
 
@@ -280,6 +284,23 @@ const update = (id: string, patch: Partial<Together>) => {
   const t = together(id);
   if (t) useTogether.setState({ together: { ...t, ...patch } });
 };
+
+/**
+ * Before someone else's project leaves the screen: a change of yours that
+ * didn't reach them is kept as a project of your own.
+ */
+function keepUnsent(t: Together) {
+  const { project } = useProjectStore.getState();
+  if (t.role === 'owner' || !(t.editing || t.unsent) || project.id !== t.id) return;
+  // After the saves on their way, which may still deliver it.
+  sharedSaves = sharedSaves.then(async () => {
+    if (delivered.has(project)) return;
+    delivered.add(project);
+    const copy = { ...structuredClone(project), id: newId(), name: `Copy of ${project.name || 'Untitled'}` };
+    await saveToAccount(copy, null).catch(() => saveLocal(copy));
+    pushToast(`Your last changes couldn’t be saved, so they were kept in “${copy.name}”.`, 'error', 8000);
+  });
+}
 
 /** Loads a newer copy of the open project, staying on the same tab and screen. */
 function showCopy(project: Project, owner: string | null) {
@@ -294,6 +315,7 @@ function showCopy(project: Project, owner: string | null) {
     selection?.kind === 'node' ? project.graph.nodes.some((n) => n.id === id) : !!screen && !!findElement(screen.root, id);
   if (selection && (selection.ids ?? [selection.id]).every(there)) s.select(selection);
   lastSaved = useProjectStore.getState().project;
+  delivered.add(lastSaved);
 }
 
 /** Your turn to edit a project shared with you, starting from its newest copy. */
@@ -302,6 +324,8 @@ export async function startEditing() {
   if (!t) return;
   const turn = await lockShared(t.id);
   if (!together(t.id)) return void unlockShared(t.id).catch(() => {});
+  // The newest copy replaces what's on screen.
+  if (together(t.id)!.unsent) keepUnsent(together(t.id)!);
   update(t.id, { editing: true, holder: null, unsent: false });
   versions.set(t.id, turn.version);
   showCopy(parseProject(turn.project), null);
@@ -342,6 +366,7 @@ function sendShared(project: Project) {
     try {
       const { version } = await saveShared(project, versions.get(id)!);
       versions.set(id, version);
+      delivered.add(project);
       if (together(id)?.editing && lastSaved === project) setStatus(id, 'saved');
     } catch (err) {
       const t = together(id);
@@ -464,6 +489,7 @@ async function check() {
 /** Makes the shared project that's open into a project of your own. */
 export function makeOwnCopy() {
   const project = useProjectStore.getState().project;
+  delivered.add(project);
   openInEditor({ ...structuredClone(project), id: newId(), name: `Copy of ${project.name || 'Untitled'}` });
   pushToast('This copy is yours to change. Table rows and secrets weren’t copied.');
 }
@@ -512,6 +538,8 @@ export function saveBeforeClosing(event?: Event) {
     if (status !== 'saved') return event?.preventDefault();
     return void unlockShared(project.id, true).catch(() => {});
   }
+  // A change that didn't reach its owner is only on screen.
+  if (t?.unsent && !delivered.has(project)) return event?.preventDefault();
   if (viewing() || (t && t.role !== 'owner')) return;
   if (!signedIn()) return project === lastSaved ? undefined : saveLocal(project);
   if (project !== lastSaved || useSaveStore.getState().status !== 'saved') keepHere(project);

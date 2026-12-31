@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { AppPage } from './support/AppPage';
 import { allowFailedRequestErrors } from './support/api';
 import { expect, test, TEST_PASSWORD } from './support/fixtures';
 import { lastEmail, linkIn } from './support/mail';
@@ -257,6 +258,78 @@ test('an invitation’s link opens the project, after signing in and confirming'
   await menu.getByRole('button', { name: 'Yes, this is my address' }).click();
   await expect(page.getByLabel('Project name')).toHaveValue('By link');
   await expect(page.getByRole('status').filter({ hasText: 'View only' })).toBeVisible();
+  await context.close();
+  allowFailedRequestErrors(consoleErrors);
+});
+
+test('an invited editor’s unsaved change is kept as their own copy, not dropped', async ({ appNoBoot: app, seed, account, browser, baseURL, consoleErrors }) => {
+  test.slow();
+  const b = build('Kept safe');
+  await seed(b.project);
+  await app.goto();
+  await expect(app.page.getByRole('status').filter({ hasText: 'Saved to your account' })).toBeVisible();
+  const tokenFor = async (email: string) => new URL(linkIn(await lastEmail(email))).hash.replace('#confirm=', '');
+  await app.page.request.post('/api/auth/confirm', { data: { token: await tokenFor(account!.email) } });
+  const friend = `unsaved-${randomUUID()}@example.test`;
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await page.request.post('/api/auth/signup', { data: { email: friend, password: TEST_PASSWORD } });
+  await page.request.post('/api/auth/confirm', { data: { token: await tokenFor(friend) } });
+  const invited = await app.page.request.post(`/api/projects/${b.project.id}/shares`, {
+    data: { email: friend, role: 'edit' },
+    headers: { origin: baseURL! },
+  });
+  expect(invited.ok(), await invited.text()).toBe(true);
+
+  const theirs = new AppPage(page);
+  const name = page.getByLabel('Project name');
+  const start = page.getByRole('button', { name: 'Start editing' });
+  const startTurn = async () => {
+    await start.click();
+    await expect(page.getByRole('button', { name: 'Done editing' })).toBeVisible();
+  };
+  /** Makes a change that can't be sent. */
+  const changeOffline = async (to: string) => {
+    await page.route('**/api/shared/*', (route) => (route.request().method() === 'PUT' ? route.abort() : route.fallback()));
+    const failed = page.waitForEvent('requestfailed', (r) => r.method() === 'PUT');
+    await name.fill(to);
+    await failed;
+  };
+  /** The names of their own projects. */
+  const own = async () => {
+    const res = await page.request.get('/api/projects');
+    return ((await res.json()) as { projects: { name: string }[] }).projects.map((p) => p.name).sort();
+  };
+
+  // Opening another project leaves a copy of what didn't get there.
+  await page.goto(`/#shared=${b.project.id}`);
+  await startTurn();
+  await changeOffline('Left behind');
+  await theirs.loadTemplate('Counter');
+  await expect(page.getByText('kept in “Copy of Left behind”').first()).toBeVisible();
+  await expect.poll(own).toContain('Copy of Left behind');
+  await page.unroute('**/api/shared/*');
+
+  // Starting another turn loads the newest copy, so what's on screen is kept first.
+  await page.goto(`/#shared=${b.project.id}`);
+  await startTurn();
+  await changeOffline('Handed back');
+  await page.getByRole('button', { name: 'Done editing' }).click();
+  await expect(page.getByText('Your last changes couldn’t be saved.').first()).toBeVisible();
+  await page.unroute('**/api/shared/*');
+  // Closing the page would lose it too, so the browser is asked to check.
+  expect(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(false);
+  await startTurn();
+  await expect(name).toHaveValue('Kept safe');
+  await expect.poll(own).toContain('Copy of Handed back');
+
+  // “Make a copy” keeps it once, not twice.
+  await changeOffline('Copied by hand');
+  await page.getByRole('button', { name: 'Done editing' }).click();
+  await page.getByRole('button', { name: 'Make a copy' }).click();
+  await expect(name).toHaveValue('Copy of Copied by hand');
+  await expect(page.getByRole('status').filter({ hasText: 'Saved to your account' })).toBeVisible();
+  expect((await own()).filter((n) => n.includes('Copied by hand'))).toEqual(['Copy of Copied by hand']);
   await context.close();
   allowFailedRequestErrors(consoleErrors);
 });
