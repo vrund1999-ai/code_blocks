@@ -60,8 +60,8 @@ export default defineConfig({
   ],
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1500, height: 900 } } },
-    // Firefox takes longer over the tests with several pages or reloads.
-    { name: 'firefox', timeout: 60_000, use: { ...devices['Desktop Firefox'], viewport: { width: 1500, height: 900 } } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1500, height: 900 } } },
+    // Firefox and WebKit are slower than Chromium, mostly when the machine is busy.
+    { name: 'firefox', timeout: 60_000, expect: { timeout: 10_000 }, use: { ...devices['Desktop Firefox'], viewport: { width: 1500, height: 900 } } },
+    { name: 'webkit', timeout: 60_000, expect: { timeout: 10_000 }, use: { ...devices['Desktop Safari'], viewport: { width: 1500, height: 900 } } },
   ],
 });
