@@ -43,7 +43,8 @@ jobs:
   e2e:
     name: End-to-end tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Three browsers take about three times as long.
+    timeout-minutes: ${{ inputs.all_browsers && 30 || 15 }}
     env:
       ALL_BROWSERS: ${{ inputs.all_browsers && 'true' || 'false' }}
     steps:

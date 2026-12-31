@@ -13,9 +13,12 @@ function clickApp() {
 
 /** Picks a block from the keyboard: Tab to it (here, focus it), then Enter. */
 async function pickBlock(block: Locator) {
-  await block.focus();
-  await block.press('Enter');
-  await expect(block.locator('.block')).toHaveClass(/selected/);
+  // Tried again if the canvas was still settling, as WebKit's can be.
+  await expect(async () => {
+    await block.focus();
+    await block.press('Enter');
+    await expect(block.locator('.block')).toHaveClass(/selected/, { timeout: 1000 });
+  }).toPass();
 }
 
 const position = (block: Locator) =>
