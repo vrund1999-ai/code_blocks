@@ -5,8 +5,9 @@ import { DesignDnd } from '../designer/DesignDnd';
 import { LayersPanel } from '../designer/LayersPanel';
 import { selectedElementIds, useProjectStore } from '../model/projectStore';
 import { stopApp } from '../runtime/controller';
-import { boot, markChanged, openedStarter, saveBeforeClosing, saveCurrent, useSaveStore } from '../data/projectSync';
-import { useRuntimeStore } from '../runtime/runtimeStore';
+import { openAccountMenu, openedFromEmail, useAuthStore } from '../data/authStore';
+import { boot, markChanged, openedStarter, openShared, saveBeforeClosing, saveCurrent, useSaveStore } from '../data/projectSync';
+import { pushToast, useRuntimeStore } from '../runtime/runtimeStore';
 import { copyOrCut, pasteCopied } from './clipboardActions';
 import { ContextMenu } from './ContextMenu';
 import { DataView } from './DataView';
@@ -95,6 +96,25 @@ function useShortcuts() {
   }, []);
 }
 
+/** Opens the project an invitation linked to, once signed in with a confirmed address. */
+function useSharedLink(ready: boolean) {
+  const link = useAuthStore((s) => s.sharedLink);
+  const status = useAuthStore((s) => s.status);
+  const confirmed = useAuthStore((s) => !!s.user?.confirmed);
+  useEffect(() => {
+    if (!ready || !link || status === 'checking' || status === 'offline') return;
+    if (status === 'guest' || !confirmed) {
+      openAccountMenu();
+      const what = status === 'guest' ? 'Sign in, or make an account,' : 'Confirm your email address';
+      pushToast(`${what} with the address the invitation was sent to, and the project will open.`, 'info', 8000);
+      return;
+    }
+    useAuthStore.setState({ sharedLink: null });
+    stopApp();
+    openShared(link).catch((err: Error) => pushToast(err.message, 'error', 8000));
+  }, [ready, link, status, confirmed]);
+}
+
 function GlobalToasts() {
   const running = useRuntimeStore((s) => s.running);
   const toasts = useRuntimeStore((s) => s.toasts);
@@ -116,13 +136,14 @@ export function App() {
   useEffect(() => longPressAsRightClick(), []);
   const tab = useProjectStore((s) => s.tab);
   const ready = useSaveStore((s) => s.ready);
+  useSharedLink(ready);
   const [drawer, setDrawer] = useDrawer();
   useEffect(() => {
     if (!ready) return;
     // Only to have it ready: if this is cut short, opening the tab loads it again.
     loadLogic().catch(() => {});
-    // A first visit offers the tutorial, once.
-    if (openedStarter()) offerTutorialOnce();
+    // A first visit offers the tutorial, once. Not over what an email's link opened.
+    if (openedStarter() && !openedFromEmail) offerTutorialOnce();
   }, [ready]);
 
   if (!ready) {

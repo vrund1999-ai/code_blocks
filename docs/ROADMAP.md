@@ -92,6 +92,7 @@ The engine (`packages/engine`) is free of React, DOM and Node code, and its type
 | PL-9 | Let published apps send *Fetch from API* requests from the server | P3 | Shipped: `POST /api/published/:slug/fetch` sends what the published block asking would (`engine/publishedFetch.ts`): its method, its typed-in address exactly, or, for an address built from values, one on a site named in the blocks or variables; headers and data only when wired or typed in. 20 requests a minute per visitor and 60 per project; redirects aren't followed. The Publish menu warns when a built-up address has no named site |
 | PL-10 | Limits on invited editors | P2 | Shipped: what visitors may do with a table is the owner’s to set, and the Share dialog says to invite only trusted people to edit, as their blocks use your secrets and rows once deployed or published |
 | PL-11 | Shared projects stay up to date while you look | P2 | Shipped: an open shared project that you aren’t editing, or yours while someone else is, loads their saved changes within about 15 seconds |
+| PL-12 | An invitation links to the project | P2 | Shipped: the invitation email’s link (`/#shared=<id>`) opens the project once signed in with the confirmed address, asking for that first. The tutorial isn’t offered over what an email’s link opened |
 
 ## 3. Editor UX
 | ID | Item | Priority | Notes |

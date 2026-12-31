@@ -25,13 +25,15 @@ interface AuthState {
   resetToken: string | null;
   /** From a link confirming an email address (/#confirm=…). */
   confirmToken: string | null;
+  /** From an invitation's link (/#shared=…): the project to open once signed in. */
+  sharedLink: string | null;
 }
 
 /**
  * The token of a link from an email that the editor was opened with. It's
  * taken out of the address, so it isn't left in the browser's history.
  */
-function takeToken(kind: 'reset' | 'confirm'): string | null {
+function takeToken(kind: 'reset' | 'confirm' | 'shared'): string | null {
   if (typeof location === 'undefined') return null;
   const token = new RegExp(`^#${kind}=([\\w-]+)$`).exec(location.hash)?.[1] ?? null;
   if (token) history.replaceState(null, '', location.pathname + location.search);
@@ -40,6 +42,9 @@ function takeToken(kind: 'reset' | 'confirm'): string | null {
 
 const resetToken = takeToken('reset');
 const confirmToken = takeToken('confirm');
+const sharedLink = takeToken('shared');
+/** Whether the editor was opened from a link in an email, which shouldn't be covered by anything else. */
+export const openedFromEmail = !!(resetToken || confirmToken || sharedLink);
 
 export const useAuthStore = create<AuthState>()(() => ({
   status: 'checking',
@@ -47,6 +52,7 @@ export const useAuthStore = create<AuthState>()(() => ({
   menuOpen: !!(resetToken || confirmToken),
   resetToken,
   confirmToken,
+  sharedLink,
 }));
 
 // A link opened in a tab where the editor is already open only changes the
@@ -57,6 +63,8 @@ if (typeof window !== 'undefined') {
     if (reset) useAuthStore.setState({ resetToken: reset, menuOpen: true });
     const confirm = takeToken('confirm');
     if (confirm) useAuthStore.setState({ confirmToken: confirm, menuOpen: true });
+    const shared = takeToken('shared');
+    if (shared) useAuthStore.setState({ sharedLink: shared });
   });
 }
 

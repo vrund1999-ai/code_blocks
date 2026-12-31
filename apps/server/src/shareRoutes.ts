@@ -87,8 +87,9 @@ export function shareRoutes({ shares, projects, invites, mailer, publicUrl }: Sh
         subject: 'A project was shared with you on Code Blocks',
         text:
           `${user.email} shared a Code Blocks project with you, to ${what}.\n\n` +
-          `To open it, sign in at ${editor} with this email address (or make an account with it), confirm the address, ` +
-          'and pick it under 📁 Projects → Shared with you.\n\n' +
+          `Open it here:\n${editor}/#shared=${encodeURIComponent(id)}\n\n` +
+          'Sign in with this email address (or make an account with it) and confirm the address. ' +
+          'It’s also under 📁 Projects → Shared with you.\n\n' +
           'If you don’t know who sent this, you can ignore it.',
       })
       .catch((err: unknown) => console.error(`Couldn’t send an invitation to ${email}:`, err));

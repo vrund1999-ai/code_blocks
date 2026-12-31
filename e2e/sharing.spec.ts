@@ -193,3 +193,43 @@ test('someone invited to edit takes turns with the owner', async ({ appNoBoot: a
   await context.close();
   allowFailedRequestErrors(consoleErrors);
 });
+
+test('an invitation’s link opens the project, after signing in and confirming', async ({ appNoBoot: app, seed, account, browser, baseURL, consoleErrors }) => {
+  test.slow();
+  const b = build('By link');
+  await seed(b.project);
+  await app.goto();
+  await expect(app.page.getByRole('status').filter({ hasText: 'Saved to your account' })).toBeVisible();
+  const tokenFrom = async (email: string, count = 1) => new URL(linkIn(await lastEmail(email, count))).hash.replace('#confirm=', '');
+  await app.page.request.post('/api/auth/confirm', { data: { token: await tokenFrom(account!.email) } });
+  const friend = `linked-${randomUUID()}@example.test`;
+  const invited = await app.page.request.post(`/api/projects/${b.project.id}/shares`, {
+    data: { email: friend, role: 'view' },
+    headers: { origin: baseURL! },
+  });
+  expect(invited.ok(), await invited.text()).toBe(true);
+  const link = linkIn(await lastEmail(friend));
+  expect(link).toBe(`${baseURL}/#shared=${b.project.id}`);
+
+  // Someone without an account follows it.
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await page.goto(link);
+  const menu = page.getByRole('dialog', { name: 'Account' });
+  await expect(page.getByText('and the project will open.').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'No thanks' })).toHaveCount(0);
+  await menu.getByRole('button', { name: 'New here? Create an account' }).click();
+  await menu.getByLabel('Email').fill(friend);
+  await menu.getByLabel('Password').fill(TEST_PASSWORD);
+  await menu.getByRole('button', { name: 'Create account' }).click();
+
+  // Confirmed from the email, in the same tab.
+  await expect(page.getByRole('button', { name: 'Send the link again' })).toBeVisible();
+  const token = await tokenFrom(friend, 2);
+  await page.evaluate((t) => (location.hash = `confirm=${t}`), token);
+  await menu.getByRole('button', { name: 'Yes, this is my address' }).click();
+  await expect(page.getByLabel('Project name')).toHaveValue('By link');
+  await expect(page.getByRole('status').filter({ hasText: 'View only' })).toBeVisible();
+  await context.close();
+  allowFailedRequestErrors(consoleErrors);
+});
