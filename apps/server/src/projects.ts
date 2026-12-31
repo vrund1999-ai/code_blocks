@@ -41,6 +41,8 @@ export const VERSION_EVERY_MS = 10 * 60 * 1000;
 /** How many automatic copies are kept per project, and how many labelled ones. */
 export const MAX_AUTO_VERSIONS = 30;
 export const MAX_LABELLED_VERSIONS = 20;
+/** Copies from before other people's turns, kept apart so they never push out the owner's. */
+export const MAX_TURN_VERSIONS = 10;
 
 const countElements = (el: UIElement): number => el.children.reduce((n, child) => n + 1 + countElements(child), 0);
 
@@ -84,7 +86,8 @@ export class SqliteProjects {
         saved_at INTEGER NOT NULL,
         screens INTEGER NOT NULL,
         elements INTEGER NOT NULL,
-        blocks INTEGER NOT NULL
+        blocks INTEGER NOT NULL,
+        turn INTEGER NOT NULL DEFAULT 0
       ) STRICT;
       CREATE INDEX IF NOT EXISTS project_versions_by_project ON project_versions (project_id, id);
       CREATE TABLE IF NOT EXISTS removals (
@@ -94,6 +97,9 @@ export class SqliteProjects {
         PRIMARY KEY (project_id, table_id)
       ) STRICT;
     `);
+    // Databases made before turn copies were counted apart.
+    const columns = db.prepare('PRAGMA table_info(project_versions)').all() as { name: string }[];
+    if (!columns.some((c) => c.name === 'turn')) db.exec('ALTER TABLE project_versions ADD COLUMN turn INTEGER NOT NULL DEFAULT 0');
   }
 
   /** The account's projects, the latest saved first. */
@@ -178,15 +184,17 @@ export class SqliteProjects {
     this.db.prepare('DELETE FROM removals WHERE project_id = ?').run(projectId);
   }
 
-  private addVersion(projectId: string, data: string, label: string | null, savedAt: number): VersionMeta {
+  private addVersion(projectId: string, data: string, label: string | null, savedAt: number, turn = false): VersionMeta {
     const latest = this.db
       .prepare(`SELECT ${VERSION_COLUMNS}, data FROM project_versions WHERE project_id = ? ORDER BY id DESC LIMIT 1`)
       .get(projectId) as (VersionMeta & { data: string }) | undefined;
     // The same as the latest copy: it's labelled, unless it already has another label.
-    if (latest && latest.data === data && (label === null || latest.label === null)) {
+    if (latest && latest.data === data && (turn || label === null || latest.label === null)) {
       const { data: _, ...meta } = latest;
-      if (label === null) return meta;
-      this.db.prepare('UPDATE project_versions SET label = ?, saved_at = ? WHERE id = ?').run(label, savedAt, meta.id);
+      // A turn needs no copy of its own when there's already one with a name.
+      if (label === null || (turn && meta.label !== null)) return meta;
+      this.db.prepare('UPDATE project_versions SET label = ?, saved_at = ?, turn = ? WHERE id = ?').run(label, savedAt, Number(turn), meta.id);
+      this.pruneAll(projectId);
       return { ...meta, label, savedAt };
     }
     const project = JSON.parse(data) as Project;
@@ -198,18 +206,23 @@ export class SqliteProjects {
     const id = Number(
       this.db
         .prepare(
-          `INSERT INTO project_versions (project_id, name, label, data, saved_at, screens, elements, blocks)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO project_versions (project_id, name, label, data, saved_at, screens, elements, blocks, turn)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(projectId, project.name, label, data, savedAt, counts.screens, counts.elements, counts.blocks).lastInsertRowid,
+        .run(projectId, project.name, label, data, savedAt, counts.screens, counts.elements, counts.blocks, Number(turn)).lastInsertRowid,
     );
-    this.prune(projectId, 'label IS NULL', MAX_AUTO_VERSIONS);
-    this.prune(projectId, 'label IS NOT NULL', MAX_LABELLED_VERSIONS);
+    this.pruneAll(projectId);
     return { id, name: project.name, label, savedAt, ...counts };
   }
 
+  private pruneAll(projectId: string) {
+    this.prune(projectId, 'label IS NULL', MAX_AUTO_VERSIONS);
+    this.prune(projectId, 'label IS NOT NULL AND turn = 0', MAX_LABELLED_VERSIONS);
+    this.prune(projectId, 'turn = 1', MAX_TURN_VERSIONS);
+  }
+
   /** Drops the oldest copies of one kind beyond `keep`. */
-  private prune(projectId: string, kind: 'label IS NULL' | 'label IS NOT NULL', keep: number) {
+  private prune(projectId: string, kind: 'label IS NULL' | 'label IS NOT NULL AND turn = 0' | 'turn = 1', keep: number) {
     this.db
       .prepare(
         `DELETE FROM project_versions WHERE id IN
@@ -221,6 +234,11 @@ export class SqliteProjects {
   /** Keeps a copy of the project as it is in the editor now. */
   keep(project: Project, label: string, now = Date.now()): VersionMeta {
     return this.addVersion(project.id, JSON.stringify(project), label, now);
+  }
+
+  /** Keeps the copy from before someone else's turn at editing. */
+  keepBeforeTurn(project: Project, label: string, now = Date.now()): VersionMeta {
+    return this.addVersion(project.id, JSON.stringify(project), label, now, true);
   }
 
   /** The project's earlier copies, the latest kept first. */
